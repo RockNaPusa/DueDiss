@@ -1,5 +1,8 @@
 from flask import Flask, request, jsonify
-from flask_cors import CORS
+try:
+    from flask_cors import CORS  # optional: the Node backend calls us server-to-server
+except ImportError:
+    CORS = None
 import pandas as pd
 import pickle
 from pathlib import Path
@@ -7,7 +10,8 @@ from pathlib import Path
 app = Flask(__name__)
 
 # Enable CORS
-CORS(app)
+if CORS:
+    CORS(app)
 
 # Locate the trained model
 BASE_DIR = Path(__file__).resolve().parent
