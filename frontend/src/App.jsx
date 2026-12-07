@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import axios from 'axios';
 import {
   Sun,
   Moon,
@@ -16,29 +15,30 @@ import {
   Zap,
   X,
   Sparkles,
-  User,
   Award,
   Lock,
   ShieldAlert,
+  LogOut,
+  LayoutDashboard,
+  CalendarDays,
+  Users,
+  Skull,
+  Camera,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  UserPlus,
+  UserMinus,
+  WandSparkles,
+  Flame,
+  PanelLeftClose,
+  PanelLeftOpen,
 } from 'lucide-react';
+import { apiClient, TOKEN_KEY } from './api';
+import AuthScreen from './AuthScreen';
 import flashbangCat from './assets/flashbang-cat.jpg';
 import aiLogo from './assets/ai.png';
 import './App.css';
-
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
-
-const apiClient = axios.create({
-  baseURL: API_BASE_URL,
-  timeout: 4500,
-});
-
-apiClient.interceptors.request.use((config) => {
-  const token = localStorage.getItem('duediss-token');
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
-  }
-  return config;
-});
 
 const DESCRIPTION_MAX_CHARS = 500;
 const SUBTITLE_MAX_CHARS = 120;
@@ -54,8 +54,6 @@ const PRIORITY_RANK = {
   Medium: 1,
   Low: 2,
 };
-
-const NAV_TABS = ['Dashboard', 'Hall of Fame', 'Hall of Shame', 'Badges & Stats'];
 
 const BADGE_DEFINITIONS = [
   {
@@ -117,6 +115,10 @@ function normalizeTask(raw) {
     lateConfession: Boolean(raw.lateConfession || raw.verifiedLate),
     xpEarned: Number(raw.xpEarned ?? raw.xpValue ?? 0),
     memeUrl: raw.memeUrl || '',
+    sharedWith: Array.isArray(raw.sharedWith)
+      ? raw.sharedWith.map((f) => String(f?._id || f))
+      : [],
+    owner: raw.user && typeof raw.user === 'object' ? raw.user : null,
   };
 }
 
@@ -278,6 +280,13 @@ function TaskCard({ task, onOpenDetail, onToggleComplete }) {
 
           {task.lateConfession && (
             <span className="verified-late-tag">Verified Late</span>
+          )}
+
+          {task.sharedWith.length > 0 && (
+            <span className="shared-tag" title="Shared with friends">
+              <Users size={11} />
+              {task.sharedWith.length}
+            </span>
           )}
         </div>
 
@@ -547,17 +556,19 @@ function TaskDetailModal({ task, onClose, onSaveEdit, onDeleteTask }) {
   );
 }
 
-function AddTaskModal({ isOpen, onClose, onSubmitTask }) {
+function AddTaskModal({ isOpen, onClose, onSubmitTask, friends }) {
   const [title, setTitle] = useState('');
   const [subtitle, setSubtitle] = useState('');
   const [description, setDescription] = useState('');
   const [deadlineLocal, setDeadlineLocal] = useState('');
   const [priority, setPriority] = useState('Medium');
   const [errorMsg, setErrorMsg] = useState('');
+  const [sharedWith, setSharedWith] = useState([]);
 
   useEffect(() => {
     if (isOpen) {
       setErrorMsg('');
+      setSharedWith([]);
       const twoHoursAhead = new Date(Date.now() + 2 * 60 * 60 * 1000);
       setDeadlineLocal(toLocalInputValue(twoHoursAhead.toISOString()));
     }
@@ -585,6 +596,7 @@ function AddTaskModal({ isOpen, onClose, onSubmitTask }) {
       description: description.trim().slice(0, DESCRIPTION_MAX_CHARS),
       deadline: parsed.toISOString(),
       priority,
+      sharedWith,
     });
 
     setTitle('');
@@ -688,6 +700,11 @@ function AddTaskModal({ isOpen, onClose, onSubmitTask }) {
             </label>
           </div>
 
+          <div className="input-group">
+            <span>Share with friends (Optional)</span>
+            <ShareWithPicker friends={friends} value={sharedWith} onChange={setSharedWith} />
+          </div>
+
           {errorMsg && <p className="modal-error">{errorMsg}</p>}
 
           <div className="modal-actions">
@@ -696,7 +713,7 @@ function AddTaskModal({ isOpen, onClose, onSubmitTask }) {
             </button>
             <button type="submit" className="btn-neon-confirm">
               <Plus size={16} strokeWidth={2.6} />
-              <span>+ Add</span>
+              <span>Add Task</span>
             </button>
           </div>
         </form>
@@ -806,13 +823,615 @@ function VictoryMemePanel({ victoryState, completedCount }) {
   );
 }
 
-export default function App() {
+// ---------- Helpers for profile, friends and calendar ----------
+
+function dayKey(date) {
+  const d = new Date(date);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+// Crop to a square and shrink to 256px so the photo is small and loads fast
+async function resizeImage(file, size = 256) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    await new Promise((resolve, reject) => {
+      img.onload = resolve;
+      img.onerror = () => reject(new Error('That file is not an image'));
+      img.src = url;
+    });
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const side = Math.min(img.width, img.height);
+    canvas
+      .getContext('2d')
+      .drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, size, size);
+    return canvas.toDataURL('image/jpeg', 0.85);
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+// Uses Cloudinary when the keys are in frontend/.env, otherwise keeps the small image inline
+async function uploadAvatar(file) {
+  const dataUrl = await resizeImage(file);
+  const cloud = import.meta.env.VITE_CLOUDINARY_CLOUD_NAME;
+  const preset = import.meta.env.VITE_CLOUDINARY_UPLOAD_PRESET;
+  if (!cloud || !preset) return dataUrl;
+
+  const form = new FormData();
+  form.append('file', dataUrl);
+  form.append('upload_preset', preset);
+  const res = await fetch(`https://api.cloudinary.com/v1_1/${cloud}/image/upload`, {
+    method: 'POST',
+    body: form,
+  });
+  if (!res.ok) return dataUrl;
+  const data = await res.json();
+  return data.secure_url || dataUrl;
+}
+
+function Avatar({ url, name, size = 36 }) {
+  const initials = (name || '?').trim().slice(0, 2).toUpperCase();
+  return (
+    <span className="avatar" style={{ width: size, height: size, fontSize: size * 0.36 }}>
+      {url ? <img src={url} alt={name ? `${name}'s profile picture` : 'Profile picture'} /> : initials}
+    </span>
+  );
+}
+
+function ProfileMenu({ user, avatarUrl, level, onChangeAvatar, onLogout }) {
+  const [open, setOpen] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [error, setError] = useState('');
+  const wrapRef = useRef(null);
+  const fileRef = useRef(null);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const close = (e) => {
+      if (wrapRef.current && !wrapRef.current.contains(e.target)) setOpen(false);
+    };
+    const esc = (e) => e.key === 'Escape' && setOpen(false);
+    document.addEventListener('mousedown', close);
+    document.addEventListener('keydown', esc);
+    return () => {
+      document.removeEventListener('mousedown', close);
+      document.removeEventListener('keydown', esc);
+    };
+  }, [open]);
+
+  const handleFile = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setError('');
+    setUploading(true);
+    try {
+      await onChangeAvatar(file);
+    } catch (err) {
+      setError(err?.response?.data?.message || err.message || 'Upload failed');
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const name = user?.username || 'You';
+
+  return (
+    <div className="profile-menu" ref={wrapRef}>
+      <button
+        type="button"
+        className={`profile-trigger ${open ? 'is-open' : ''}`}
+        onClick={() => setOpen((v) => !v)}
+        aria-haspopup="menu"
+        aria-expanded={open}
+      >
+        <Avatar url={avatarUrl} name={name} size={32} />
+        <ChevronDown size={14} />
+      </button>
+
+      {open && (
+        <div className="profile-dropdown" role="menu">
+          <div className="profile-dropdown-head">
+            <button
+              type="button"
+              className="avatar-edit"
+              onClick={() => fileRef.current?.click()}
+              title="Change profile picture"
+              disabled={uploading}
+            >
+              <Avatar url={avatarUrl} name={name} size={56} />
+              <span className="avatar-edit-overlay">
+                <Camera size={16} />
+              </span>
+            </button>
+            <div className="profile-dropdown-id">
+              <strong>{name}</strong>
+              <span>{user?.email}</span>
+              <span className="profile-level">LVL {level}</span>
+            </div>
+          </div>
+
+          {error && <p className="profile-error">{error}</p>}
+
+          <button
+            type="button"
+            className="profile-item"
+            onClick={() => fileRef.current?.click()}
+            disabled={uploading}
+          >
+            <Camera size={15} />
+            {uploading ? 'Uploading...' : 'Change profile picture'}
+          </button>
+          <button type="button" className="profile-item is-danger" onClick={onLogout}>
+            <LogOut size={15} />
+            Log out
+          </button>
+
+          <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={handleFile} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+const SIDEBAR_ITEMS = [
+  { id: 'Dashboard', icon: LayoutDashboard },
+  { id: 'Calendar', icon: CalendarDays },
+  { id: 'Friends', icon: Users },
+  { id: 'Hall of Fame', icon: Trophy },
+  { id: 'Hall of Shame', icon: Skull },
+  { id: 'Badges & Stats', icon: Award },
+];
+
+function Sidebar({
+  collapsed,
+  activeTab,
+  onSelect,
+  counts,
+  level,
+  xp,
+  xpTarget,
+  xpProgressPct,
+  winStreak,
+  loseStreak,
+}) {
+  return (
+    <aside className={`side-nav ${collapsed ? 'is-collapsed' : ''}`} aria-label="Main navigation">
+      <nav className="side-nav-list">
+        {SIDEBAR_ITEMS.map(({ id, icon: Icon }) => (
+          <button
+            key={id}
+            type="button"
+            className={`side-nav-item ${activeTab === id ? 'active' : ''} ${
+              id === 'Hall of Shame' ? 'is-shame' : ''
+            }`}
+            onClick={() => onSelect(id)}
+            title={collapsed ? id : undefined}
+            aria-label={id}
+          >
+            <Icon size={17} />
+            <span className="side-nav-label">{id}</span>
+            {counts[id] > 0 && <span className="side-nav-count">{counts[id]}</span>}
+          </button>
+        ))}
+      </nav>
+
+      {collapsed ? (
+        <div className="side-level-mini" title={`LVL ${level} · ${xp} / ${xpTarget} XP`}>
+          <span>{level}</span>
+          <div className="xp-bar-bg">
+            <div className="xp-bar-fill" style={{ width: `${xpProgressPct}%` }} />
+          </div>
+        </div>
+      ) : (
+      <div className="side-level-card">
+        <div className="xp-top-row">
+          <span className="xp-level-text">LVL {level}</span>
+          <span className="xp-fraction-text">
+            {xp} / {xpTarget} XP
+          </span>
+        </div>
+        <div className="xp-bar-bg">
+          <div className="xp-bar-fill" style={{ width: `${xpProgressPct}%` }} />
+        </div>
+        <div className="side-streaks">
+          <span>
+            <Flame size={13} /> {winStreak} win
+          </span>
+          <span className="is-hot">
+            <Skull size={13} /> {loseStreak} lose
+          </span>
+        </div>
+      </div>
+      )}
+    </aside>
+  );
+}
+
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const PLAN_STORAGE_KEY = 'duediss-ai-plan';
+
+function readSavedPlan() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(PLAN_STORAGE_KEY) || 'null');
+    return saved && Array.isArray(saved.sessions) ? saved : { sessions: [], source: '' };
+  } catch {
+    return { sessions: [], source: '' };
+  }
+}
+
+function CalendarView({ tasks, onOpenTask }) {
+  const [cursor, setCursor] = useState(() => {
+    const d = new Date();
+    return new Date(d.getFullYear(), d.getMonth(), 1);
+  });
+  const [selectedDay, setSelectedDay] = useState(() => dayKey(new Date()));
+  const [plan, setPlan] = useState(readSavedPlan);
+  const [planning, setPlanning] = useState(false);
+  const [planError, setPlanError] = useState('');
+
+  const todayKey = dayKey(new Date());
+  const taskById = useMemo(() => new Map(tasks.map((t) => [String(t.id), t])), [tasks]);
+
+  // Only keep planned sessions for tasks that are still pending
+  const sessions = useMemo(
+    () => plan.sessions.filter((s) => taskById.get(String(s.taskId))?.status === 'pending'),
+    [plan, taskById]
+  );
+
+  const dueByDay = useMemo(() => {
+    const map = {};
+    tasks.forEach((t) => {
+      const k = dayKey(t.deadline);
+      (map[k] = map[k] || []).push(t);
+    });
+    return map;
+  }, [tasks]);
+
+  const sessionsByDay = useMemo(() => {
+    const map = {};
+    sessions.forEach((s) => {
+      (map[s.date] = map[s.date] || []).push(s);
+    });
+    return map;
+  }, [sessions]);
+
+  const cells = useMemo(() => {
+    const start = new Date(cursor);
+    start.setDate(1 - start.getDay());
+    return Array.from({ length: 42 }, (_, i) => {
+      const d = new Date(start);
+      d.setDate(start.getDate() + i);
+      return { key: dayKey(d), day: d.getDate(), inMonth: d.getMonth() === cursor.getMonth() };
+    });
+  }, [cursor]);
+
+  const moveMonth = (delta) => setCursor((c) => new Date(c.getFullYear(), c.getMonth() + delta, 1));
+
+  const handlePlan = async () => {
+    setPlanning(true);
+    setPlanError('');
+    try {
+      const { data } = await apiClient.post('/ai/plan', { tzOffset: new Date().getTimezoneOffset() });
+      const next = { sessions: data.sessions || [], source: data.source || '' };
+      setPlan(next);
+      try {
+        localStorage.setItem(PLAN_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        // storage full or blocked: the plan still shows until refresh
+      }
+      if (next.sessions[0]) {
+        setSelectedDay(next.sessions[0].date);
+        const [y, m] = next.sessions[0].date.split('-').map(Number);
+        setCursor(new Date(y, m - 1, 1));
+      }
+      if (data.source === 'none') setPlanError('No pending tasks to plan. Add some first.');
+    } catch (err) {
+      setPlanError(err?.response?.data?.message || 'The AI organizer could not be reached.');
+    } finally {
+      setPlanning(false);
+    }
+  };
+
+  const dayDue = dueByDay[selectedDay] || [];
+  const daySessions = sessionsByDay[selectedDay] || [];
+  const selectedLabel = new Date(`${selectedDay}T00:00:00`).toLocaleDateString(undefined, {
+    weekday: 'long',
+    month: 'long',
+    day: 'numeric',
+  });
+
+  const statusOf = (t) =>
+    t.status === 'completed'
+      ? 'is-done'
+      : t.isOverdue || new Date(t.deadline).getTime() < Date.now()
+      ? 'is-late'
+      : `is-${t.priority.toLowerCase()}`;
+
+  return (
+    <section className="panel-surface calendar-panel">
+      <div className="calendar-head">
+        <div>
+          <h2 className="panel-title">Calendar</h2>
+          <p className="panel-subtitle">Deadlines, plus work sessions planned by the AI organizer.</p>
+        </div>
+        <button type="button" className="btn-ai-plan" onClick={handlePlan} disabled={planning}>
+          <WandSparkles size={15} />
+          {planning ? 'Planning...' : sessions.length ? 'Re-plan with AI' : 'Plan my week with AI'}
+        </button>
+      </div>
+
+      {(planError || plan.source) && (
+        <div className="calendar-ai-note">
+          {planError ||
+            (plan.source === 'gemini'
+              ? `Gemini planned ${sessions.length} work session${sessions.length === 1 ? '' : 's'}.`
+              : `Offline planner scheduled ${sessions.length} session${sessions.length === 1 ? '' : 's'} (Gemini unavailable).`)}
+        </div>
+      )}
+
+      <div className="calendar-toolbar">
+        <button type="button" className="card-icon-btn" onClick={() => moveMonth(-1)} aria-label="Previous month">
+          <ChevronLeft size={18} />
+        </button>
+        <strong className="calendar-month">
+          {cursor.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}
+        </strong>
+        <button type="button" className="card-icon-btn" onClick={() => moveMonth(1)} aria-label="Next month">
+          <ChevronRight size={18} />
+        </button>
+        <button
+          type="button"
+          className="calendar-today-btn"
+          onClick={() => {
+            const d = new Date();
+            setCursor(new Date(d.getFullYear(), d.getMonth(), 1));
+            setSelectedDay(todayKey);
+          }}
+        >
+          Today
+        </button>
+        <div className="calendar-legend">
+          <span><i className="legend-dot is-due" /> Deadline</span>
+          <span><i className="legend-dot is-plan" /> AI session</span>
+        </div>
+      </div>
+
+      <div className="calendar-grid">
+        {WEEKDAYS.map((w) => (
+          <div key={w} className="calendar-weekday">{w}</div>
+        ))}
+        {cells.map((c) => {
+          const due = dueByDay[c.key] || [];
+          const planned = sessionsByDay[c.key] || [];
+          const items = [
+            ...planned.map((s) => ({ kind: 'plan', id: `p-${s.taskId}-${s.start}`, label: `${s.start} ${s.title}` })),
+            ...due.map((t) => ({ kind: 'due', id: `d-${t.id}`, label: t.title, cls: statusOf(t) })),
+          ];
+          return (
+            <button
+              key={c.key}
+              type="button"
+              className={`calendar-cell ${c.inMonth ? '' : 'is-faded'} ${c.key === todayKey ? 'is-today' : ''} ${
+                c.key === selectedDay ? 'is-selected' : ''
+              }`}
+              onClick={() => setSelectedDay(c.key)}
+            >
+              <span className="calendar-day-num">{c.day}</span>
+              {items.slice(0, 3).map((it) => (
+                <span key={it.id} className={`calendar-chip ${it.kind === 'plan' ? 'is-plan' : it.cls}`}>
+                  {it.label}
+                </span>
+              ))}
+              {items.length > 3 && <span className="calendar-more">+{items.length - 3} more</span>}
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="calendar-agenda">
+        <h3 className="badges-subheading">{selectedLabel}</h3>
+        {daySessions.length === 0 && dayDue.length === 0 && (
+          <div className="empty-box">Nothing on this day.</div>
+        )}
+        {daySessions.map((s) => {
+          const task = taskById.get(String(s.taskId));
+          return (
+            <button
+              key={`${s.taskId}-${s.start}`}
+              type="button"
+              className="agenda-row is-plan"
+              onClick={() => task && onOpenTask(task)}
+            >
+              <span className="agenda-time">{s.start}</span>
+              <span className="agenda-main">
+                <strong>Work on: {s.title}</strong>
+                <span>{s.minutes} min{s.tip ? ` · ${s.tip}` : ''}</span>
+              </span>
+            </button>
+          );
+        })}
+        {dayDue.map((t) => (
+          <button key={t.id} type="button" className={`agenda-row ${statusOf(t)}`} onClick={() => onOpenTask(t)}>
+            <span className="agenda-time">
+              {new Date(t.deadline).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+            </span>
+            <span className="agenda-main">
+              <strong>Due: {t.title}</strong>
+              <span>
+                {t.priority} priority · {t.status === 'completed' ? 'Done' : statusOf(t) === 'is-late' ? 'Overdue' : 'Pending'}
+              </span>
+            </span>
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function FriendsView({ friends, sharedTasks, myTasks, onAddFriend, onRemoveFriend }) {
+  const [query, setQuery] = useState('');
+  const [message, setMessage] = useState(null);
+  const [busy, setBusy] = useState(false);
+
+  const handleAdd = async (e) => {
+    e.preventDefault();
+    if (!query.trim()) return;
+    setBusy(true);
+    setMessage(null);
+    try {
+      const friend = await onAddFriend(query.trim());
+      setMessage({ ok: true, text: `${friend.username} added. You can now share tasks with each other.` });
+      setQuery('');
+    } catch (err) {
+      setMessage({ ok: false, text: err?.response?.data?.message || 'Could not add friend.' });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const sharingCount = myTasks.filter((t) => t.sharedWith.length > 0).length;
+
+  return (
+    <section className="panel-surface">
+      <h2 className="panel-title">Friends</h2>
+      <p className="panel-subtitle">
+        Share tasks so your friends can see your deadlines and keep you accountable. You are sharing{' '}
+        {sharingCount} task{sharingCount === 1 ? '' : 's'}.
+      </p>
+
+      <form className="friend-add-row" onSubmit={handleAdd}>
+        <input
+          type="text"
+          className="text-control"
+          placeholder="Friend's username or email"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+        <button type="submit" className="btn-neon-confirm" disabled={busy}>
+          <UserPlus size={15} />
+          <span>{busy ? 'Adding...' : 'Add friend'}</span>
+        </button>
+      </form>
+      {message && <p className={`friend-msg ${message.ok ? 'is-ok' : 'is-bad'}`}>{message.text}</p>}
+
+      <h3 className="badges-subheading">Your friends ({friends.length})</h3>
+      {friends.length === 0 ? (
+        <div className="empty-box">No friends yet. Add one by username.</div>
+      ) : (
+        <ul className="friend-list">
+          {friends.map((f) => (
+            <li key={f.id} className="friend-row">
+              <Avatar url={f.avatarUrl} name={f.username} size={36} />
+              <div className="friend-info">
+                <strong>{f.username}</strong>
+                <span>
+                  LVL {f.level} · {f.winStreak} win streak
+                </span>
+              </div>
+              <button
+                type="button"
+                className="card-icon-btn"
+                title={`Remove ${f.username}`}
+                onClick={() => onRemoveFriend(f.id)}
+              >
+                <UserMinus size={16} />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <h3 className="badges-subheading">Shared with you ({sharedTasks.length})</h3>
+      {sharedTasks.length === 0 ? (
+        <div className="empty-box">When a friend shares a task with you, it shows up here.</div>
+      ) : (
+        <ul className="cards-stack">
+          {sharedTasks.map((t) => {
+            const late = t.status === 'pending' && (t.isOverdue || new Date(t.deadline).getTime() < Date.now());
+            return (
+              <li key={t.id} className={`shared-task-row ${late ? 'is-overdue' : ''}`}>
+                <Avatar url={t.owner?.avatarUrl} name={t.owner?.username} size={32} />
+                <div className="task-main-col">
+                  <span className="shared-owner">{t.owner?.username || 'Friend'}</span>
+                  <h3 className={`task-name ${t.status === 'completed' ? 'is-struck' : ''}`}>{t.title}</h3>
+                  <div className="task-time-line">
+                    <Clock size={13} />
+                    <span>{formatDateTime(t.deadline)}</span>
+                  </div>
+                </div>
+                <div className="task-side-col">
+                  <PriorityPill priority={t.priority} />
+                  <span className={`shared-status ${t.status === 'completed' ? 'is-done' : late ? 'is-late' : ''}`}>
+                    {t.status === 'completed' ? 'Done' : late ? 'Overdue' : 'Pending'}
+                  </span>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function ShareWithPicker({ friends, value, onChange }) {
+  if (!friends || friends.length === 0) {
+    return <p className="share-hint">Add friends in the Friends tab to share tasks with them.</p>;
+  }
+  const toggle = (id) => onChange(value.includes(id) ? value.filter((v) => v !== id) : [...value, id]);
+  return (
+    <div className="share-picker">
+      {friends.map((f) => {
+        const on = value.includes(String(f.id));
+        return (
+          <button
+            key={f.id}
+            type="button"
+            className={`share-chip ${on ? 'is-on' : ''}`}
+            onClick={() => toggle(String(f.id))}
+            aria-pressed={on}
+          >
+            <Avatar url={f.avatarUrl} name={f.username} size={20} />
+            {f.username}
+            {on && <Check size={13} strokeWidth={3} />}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function Dashboard({ currentUser, onLogout }) {
   const [theme, setTheme] = useState(() => localStorage.getItem('duediss-theme') || 'dark');
   const [avatarUrl, setAvatarUrl] = useState('');
   const [showFlashbang, setShowFlashbang] = useState(false);
   const [activeTab, setActiveTab] = useState('Dashboard');
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
+    try {
+      return localStorage.getItem('duediss-sidebar') === 'collapsed';
+    } catch {
+      return false;
+    }
+  });
+
+  const toggleSidebar = () => {
+    setSidebarCollapsed((prev) => {
+      try {
+        localStorage.setItem('duediss-sidebar', prev ? 'open' : 'collapsed');
+      } catch {
+        // storage blocked: the toggle still works for this visit
+      }
+      return !prev;
+    });
+  };
 
   const [tasks, setTasks] = useState([]);
+  const [friends, setFriends] = useState([]);
+  const [sharedTasks, setSharedTasks] = useState([]);
   const [isLoadingTasks, setIsLoadingTasks] = useState(true);
   const [backendNotice, setBackendNotice] = useState('');
 
@@ -882,6 +1501,40 @@ export default function App() {
     }
   };
 
+  const loadFriendsFromBackend = async () => {
+    try {
+      const [{ data: f }, { data: sh }] = await Promise.all([
+        apiClient.get('/friends'),
+        apiClient.get('/tasks/shared'),
+      ]);
+      setFriends(Array.isArray(f?.friends) ? f.friends : []);
+      setSharedTasks(Array.isArray(sh?.tasks) ? sh.tasks.map(normalizeTask) : []);
+    } catch {
+      // Friends are optional: the rest of the app keeps working
+    }
+  };
+
+  const handleAddFriend = async (username) => {
+    const { data } = await apiClient.post('/friends', { username });
+    await loadFriendsFromBackend();
+    return data.friend;
+  };
+
+  const handleRemoveFriend = async (friendId) => {
+    try {
+      await apiClient.delete(`/friends/${friendId}`);
+      await Promise.all([loadFriendsFromBackend(), loadTasksFromBackend()]);
+    } catch (err) {
+      setBackendNotice(err?.response?.data?.message || 'Could not remove friend.');
+    }
+  };
+
+  const handleChangeAvatar = async (file) => {
+    const url = await uploadAvatar(file);
+    const { data } = await apiClient.put('/auth/profile', { avatarUrl: url });
+    if (data?.user) applyUserSummary(data.user);
+  };
+
   const loadProfileFromBackend = async () => {
     try {
       const { data } = await apiClient.get('/auth/me');
@@ -914,10 +1567,12 @@ export default function App() {
   useEffect(() => {
     loadProfileFromBackend();
     loadTasksFromBackend();
+    loadFriendsFromBackend();
     fetchRoastFromBackend();
 
     const intervalId = setInterval(() => {
       loadTasksFromBackend();
+      loadFriendsFromBackend();
     }, 60000);
 
     return () => clearInterval(intervalId);
@@ -977,7 +1632,7 @@ export default function App() {
     }
   };
 
-  const handleCreateTask = async ({ title, subtitle, description, deadline, priority }) => {
+  const handleCreateTask = async ({ title, subtitle, description, deadline, priority, sharedWith }) => {
     const check = evaluateSuspiciousXp({
       title,
       subtitle,
@@ -1008,6 +1663,7 @@ export default function App() {
         description,
         deadline,
         priority,
+        sharedWith,
       });
       const created = normalizeTask(data);
       setTasks((prev) => [created, ...prev]);
@@ -1058,6 +1714,13 @@ export default function App() {
         xpEarned: Number(data?.xpEarned ?? 0),
         late: Boolean(data?.late),
       });
+
+      // Server-side anti-XP-farming check
+      if (data?.farming?.flagged) {
+        const nextFlags = cheatFlags + 1;
+        setCheatFlags(nextFlags);
+        setCheatWarning({ reason: data.farming.reason, cheatCount: nextFlags });
+      }
 
       if (victoryTimeoutRef.current) clearTimeout(victoryTimeoutRef.current);
       victoryTimeoutRef.current = setTimeout(() => {
@@ -1153,6 +1816,16 @@ export default function App() {
 
       <header className="top-nav">
         <div className="top-nav-inner">
+          <div className="top-nav-left">
+          <button
+            type="button"
+            className="sidebar-toggle"
+            onClick={toggleSidebar}
+            aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          >
+            {sidebarCollapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
+          </button>
           <button
             type="button"
             className="logo-btn"
@@ -1165,48 +1838,9 @@ export default function App() {
               Due<span className="logo-accent">Diss</span>
             </span>
           </button>
-
-          <nav className="tab-list" aria-label="Primary sections">
-            {NAV_TABS.map((tab) => {
-              const active = activeTab === tab;
-              return (
-                <button
-                  key={tab}
-                  type="button"
-                  className={`tab-item ${active ? 'active' : ''} ${
-                    tab === 'Hall of Shame' && active ? 'shame' : ''
-                  }`}
-                  onClick={() => setActiveTab(tab)}
-                >
-                  {tab}
-                </button>
-              );
-            })}
-          </nav>
+          </div>
 
           <div className="nav-status-cluster">
-            <div className="profile-xp-group">
-              <div className="profile-avatar-slot" title="User profile">
-                {avatarUrl ? (
-                  <img src={avatarUrl} alt="User avatar" className="profile-avatar-img" />
-                ) : (
-                  <User size={16} />
-                )}
-              </div>
-
-              <div className="xp-box">
-                <div className="xp-top-row">
-                  <span className="xp-level-text">LVL {level}</span>
-                  <span className="xp-fraction-text">
-                    {xp} / {xpTarget} XP
-                  </span>
-                </div>
-                <div className="xp-bar-bg">
-                  <div className="xp-bar-fill" style={{ width: `${xpProgressPct}%` }} />
-                </div>
-              </div>
-            </div>
-
             <button
               type="button"
               role="switch"
@@ -1225,11 +1859,36 @@ export default function App() {
                 {theme === 'light' ? <Sun size={13} /> : <Moon size={13} />}
               </span>
             </button>
+
+            <ProfileMenu
+              user={currentUser}
+              avatarUrl={avatarUrl}
+              level={level}
+              onChangeAvatar={handleChangeAvatar}
+              onLogout={onLogout}
+            />
           </div>
         </div>
       </header>
 
-      <div className="main-layout">
+      <div className={`main-layout ${sidebarCollapsed ? 'is-collapsed' : ''}`}>
+        <Sidebar
+          collapsed={sidebarCollapsed}
+          activeTab={activeTab}
+          onSelect={setActiveTab}
+          counts={{
+            Dashboard: pendingTasks.length,
+            'Hall of Shame': hallOfShameTasks.length,
+            Friends: sharedTasks.filter((t) => t.status === 'pending').length,
+          }}
+          level={level}
+          xp={xp}
+          xpTarget={xpTarget}
+          xpProgressPct={xpProgressPct}
+          winStreak={winStreak}
+          loseStreak={loseStreak}
+        />
+
         <main className="left-work-area">
           {backendNotice && <div className="api-status-banner">{backendNotice}</div>}
 
@@ -1318,6 +1977,18 @@ export default function App() {
                   ))
               )}
             </>
+          )}
+
+          {activeTab === 'Calendar' && <CalendarView tasks={tasks} onOpenTask={setSelectedTask} />}
+
+          {activeTab === 'Friends' && (
+            <FriendsView
+              friends={friends}
+              sharedTasks={sharedTasks}
+              myTasks={tasks}
+              onAddFriend={handleAddFriend}
+              onRemoveFriend={handleRemoveFriend}
+            />
           )}
 
           {activeTab === 'Hall of Fame' && (
@@ -1510,6 +2181,7 @@ export default function App() {
         isOpen={isAddModalOpen}
         onClose={() => setIsAddModalOpen(false)}
         onSubmitTask={handleCreateTask}
+        friends={friends}
       />
 
       <TaskDetailModal
@@ -1525,4 +2197,48 @@ export default function App() {
       />
     </div>
   );
+}
+// Shows the Login / Sign up screen until we have a valid token, then the dashboard.
+export default function App() {
+  const [token, setToken] = useState(() => localStorage.getItem(TOKEN_KEY));
+  const [user, setUser] = useState(null);
+  const theme = localStorage.getItem('duediss-theme') || 'dark';
+
+  useEffect(() => {
+    const handleLogout = () => {
+      setToken(null);
+      setUser(null);
+    };
+    window.addEventListener('duediss-logout', handleLogout);
+    return () => window.removeEventListener('duediss-logout', handleLogout);
+  }, []);
+
+  // Already logged in from before? Load who we are.
+  useEffect(() => {
+    if (!token || user) return;
+    apiClient
+      .get('/auth/me')
+      .then(({ data }) => setUser(data.user))
+      .catch(() => {});
+  }, [token, user]);
+
+  const handleLogout = () => {
+    localStorage.removeItem(TOKEN_KEY);
+    setToken(null);
+    setUser(null);
+  };
+
+  if (!token) {
+    return (
+      <AuthScreen
+        theme={theme}
+        onAuthenticated={(u) => {
+          setUser(u);
+          setToken(localStorage.getItem(TOKEN_KEY));
+        }}
+      />
+    );
+  }
+
+  return <Dashboard key={token} currentUser={user} onLogout={handleLogout} />;
 }
