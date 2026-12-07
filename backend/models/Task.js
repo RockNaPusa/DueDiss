@@ -4,9 +4,11 @@ const taskSchema = new mongoose.Schema(
   {
     user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
     title: { type: String, required: true, trim: true },
+    subtitle: { type: String, default: '', maxlength: 120 },
     description: { type: String, default: '' },
     priority: { type: String, enum: ['Low', 'Medium', 'High'], default: 'Low' },
     deadline: { type: Date, required: true }, // ISO 8601 UTC
+    sharedWith: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }], // friends who can see this task
 
     status: { type: String, enum: ['pending', 'completed'], default: 'pending' },
     isOverdue: { type: Boolean, default: false },

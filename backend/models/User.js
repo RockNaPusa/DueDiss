@@ -9,7 +9,8 @@ const userSchema = new mongoose.Schema(
 
     // HCI: preferences persisted in the DB so they follow the user across devices
     theme: { type: String, enum: ['dark', 'light'], default: 'dark' },
-    avatarUrl: { type: String, default: '' }, // hosted Cloudinary URL
+    avatarUrl: { type: String, default: '' }, // Cloudinary URL or small resized image (data URL)
+    friends: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }], // shared-task buddies
 
     // Gamification
     xp: { type: Number, default: 0 },

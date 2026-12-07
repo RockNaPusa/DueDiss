@@ -8,6 +8,7 @@ router.use(protect); // every task route needs a valid JWT
 router.get('/hall-of-fame', c.getHallOfFame);
 router.get('/hall-of-shame', c.getHallOfShame);
 router.get('/badges', c.getBadges);
+router.get('/shared', c.getSharedWithMe);
 router.get('/audit-log', c.getAuditLog);
 router.post('/mercy/:id', c.applyMercyRule);
 router.put('/complete/:id', c.completeTask);

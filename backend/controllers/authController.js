@@ -6,7 +6,13 @@ const signToken = (id) => jwt.sign({ id }, process.env.JWT_SECRET, { expiresIn: 
 
 // The React app uploads the picture straight to Cloudinary and sends us the hosted URL.
 // We only accept Cloudinary URLs so nobody can store arbitrary links.
-const CLOUDINARY_URL = /^https:\/\/res\.cloudinary\.com\//;
+const CLOUDINARY = /^https:\/\/res\.cloudinary\.com\//;
+// Fallback when Cloudinary keys are not set: the app resizes the photo to 256px and sends it inline
+const DATA_IMAGE = /^data:image\/(png|jpe?g|webp);base64,[A-Za-z0-9+/=]+$/;
+const MAX_INLINE_AVATAR = 400 * 1024; // ~400 KB
+const CLOUDINARY_URL = {
+  test: (url) => CLOUDINARY.test(url) || (DATA_IMAGE.test(url) && url.length <= MAX_INLINE_AVATAR),
+};
 
 // POST /api/auth/register
 exports.register = async (req, res) => {
@@ -17,7 +23,7 @@ exports.register = async (req, res) => {
     }
     if (password.length < 6) return res.status(400).json({ message: 'Password must be at least 6 characters' });
     if (avatarUrl && !CLOUDINARY_URL.test(avatarUrl)) {
-      return res.status(400).json({ message: 'avatarUrl must be a Cloudinary URL' });
+      return res.status(400).json({ message: 'avatarUrl must be a Cloudinary URL or a small image' });
     }
     const exists = await User.findOne({ $or: [{ email: email.toLowerCase() }, { username }] });
     if (exists) return res.status(409).json({ message: 'Username or email already in use' });
@@ -60,7 +66,7 @@ exports.updateProfile = async (req, res) => {
     }
     if (avatarUrl !== undefined) {
       if (avatarUrl !== '' && !CLOUDINARY_URL.test(avatarUrl)) {
-        return res.status(400).json({ message: 'avatarUrl must be a Cloudinary URL' });
+        return res.status(400).json({ message: 'avatarUrl must be a Cloudinary URL or a small image' });
       }
       user.avatarUrl = avatarUrl;
     }

@@ -6,13 +6,24 @@ const {
 const { getRiskLevel, getVictoryGif } = require('../services/externalApis');
 const { refreshOverdue, getUserStats } = require('../services/taskService');
 
+// Only keep ids that are actually the user's friends
+const cleanShare = (user, ids) => {
+  if (!Array.isArray(ids)) return [];
+  const friends = new Set((user.friends || []).map(String));
+  return [...new Set(ids.map(String))].filter((id) => friends.has(id));
+};
+
+// Anti-XP-farming: a task checked off within this many seconds of being created is suspicious
+const FARMING_WINDOW_SECONDS = 60;
+const FARMING_XP = 5;
+
 const log = (user, action, task, details = '') =>
   AuditLog.create({ user: user._id, task: task ? task._id : undefined, action, details });
 
 // POST /api/tasks   (the React app sends the deadline as an ISO 8601 UTC string)
 exports.createTask = async (req, res) => {
   try {
-    const { title, description, priority, deadline } = req.body;
+    const { title, subtitle, description, priority, deadline, sharedWith } = req.body;
     if (!title || !deadline || isNaN(new Date(deadline))) {
       return res.status(400).json({ message: 'A title and a valid deadline are required' });
     }
@@ -23,7 +34,8 @@ exports.createTask = async (req, res) => {
       return res.status(400).json({ message: 'Deadline must be in the future' });
     }
     const task = await Task.create({
-      user: req.user._id, title, description, priority,
+      user: req.user._id, title, subtitle: subtitle || '', description, priority,
+      sharedWith: cleanShare(req.user, sharedWith),
       deadline: new Date(deadline),
       statusHistory: [{ status: 'pending' }],
     });
@@ -57,7 +69,8 @@ exports.updateTask = async (req, res) => {
     if (!task) return res.status(404).json({ message: 'Task not found' });
     if (task.status !== 'pending') return res.status(400).json({ message: 'Only active tasks can be edited' });
 
-    const { title, description, priority, deadline } = req.body;
+    const { title, subtitle, description, priority, deadline, sharedWith } = req.body;
+    if (sharedWith !== undefined) task.sharedWith = cleanShare(req.user, sharedWith);
     if (deadline !== undefined) {
       if (task.isOverdue) {
         return res.status(400).json({ message: 'Overdue tasks cannot get a new deadline (no dodging the Hall of Shame)' });
@@ -68,6 +81,7 @@ exports.updateTask = async (req, res) => {
       task.deadline = new Date(deadline);
     }
     if (title) task.title = title;
+    if (subtitle !== undefined) task.subtitle = subtitle;
     if (description !== undefined) task.description = description;
     if (priority) {
       if (!XP_BY_PRIORITY[priority]) return res.status(400).json({ message: 'Priority must be Low, Medium or High' });
@@ -107,7 +121,10 @@ exports.completeTask = async (req, res) => {
     const now = new Date();
     const late = now.getTime() > task.deadline.getTime();
     const base = XP_BY_PRIORITY[task.priority];
-    const xpEarned = late ? Math.floor(base / 2) : base; // +20/50/100 or +10/25/50
+    // Integrity check: created and "finished" within a minute = probably XP farming
+    const secondsAlive = (now.getTime() - task.createdAt.getTime()) / 1000;
+    const farming = !late && secondsAlive < FARMING_WINDOW_SECONDS;
+    const xpEarned = farming ? FARMING_XP : late ? Math.floor(base / 2) : base; // +20/50/100 or +10/25/50
 
     task.status = 'completed';
     task.completedAt = now;
@@ -119,7 +136,7 @@ exports.completeTask = async (req, res) => {
 
     user.xp += xpEarned;
     user.level = getLevelInfo(user.xp).level;
-    if (!late) {
+    if (!late && !farming) {
       user.tasksOnTime += 1;
       user.winStreak += 1;
       user.loseStreak = 0;
@@ -136,9 +153,15 @@ exports.completeTask = async (req, res) => {
     task.memeUrl = gifUrl || '';
     await task.save();
     await log(user, late ? 'COMPLETED_LATE' : 'COMPLETED_ON_TIME', task, `${task.title} (+${xpEarned} XP)`);
+    if (farming) {
+      await log(user, 'XP_FARMING_FLAGGED', task, `Completed ${Math.round(secondsAlive)}s after creating it`);
+    }
 
     res.json({
       task, xpEarned, late, newBadges, riskLevel,
+      farming: farming
+        ? { flagged: true, reason: `Checked off ${Math.round(secondsAlive)}s after creating it. XP capped at ${FARMING_XP}.` }
+        : { flagged: false },
       meme: { url: gifUrl, bonus }, // bonus = show the clapping black cat + "Yey Cat" image
       user: userSummary(user),
     });
@@ -225,5 +248,18 @@ exports.getAuditLog = async (req, res) => {
     res.json(logs);
   } catch (err) {
     res.status(500).json({ message: 'Could not load audit log', error: err.message });
+  }
+};
+
+// GET /api/tasks/shared -> tasks my friends shared with me (read-only)
+exports.getSharedWithMe = async (req, res) => {
+  try {
+    const tasks = await Task.find({ sharedWith: req.user._id })
+      .populate('user', 'username avatarUrl')
+      .sort({ status: -1, deadline: 1 })
+      .limit(100);
+    res.json({ tasks });
+  } catch (err) {
+    res.status(500).json({ message: 'Could not load shared tasks', error: err.message });
   }
 };
