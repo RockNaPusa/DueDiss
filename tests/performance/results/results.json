@@ -1,0 +1,136 @@
+{
+  "env": {
+    "os": "Windows_NT 10.0.26300 (x64)",
+    "cpu": "12th Gen Intel(R) Core(TM) i7-12650H × 16",
+    "ram": "7.7 GB",
+    "nodeVersion": "v24.16.0",
+    "k6Version": "k6.exe v2.4.0 (commit/dd9395906d, go1.26.11, windows/amd64)",
+    "expressVersion": "4.22.3",
+    "mongooseVersion": "8.24.11",
+    "mongoAtlas": "Yes (mongodb+srv)",
+    "gitCommit": "bbba578",
+    "testDate": "2026-12-10T09:32:26.000Z"
+  },
+  "tests": {
+    "smoke": {
+      "name": "smoke",
+      "vus": 1,
+      "duration": "15s",
+      "exitCode": 0,
+      "cpuPct": null,
+      "ramPct": null,
+      "metrics": {
+        "totalRequests": 36,
+        "failedRequests": 0,
+        "successfulRequests": 36,
+        "avgMs": "99.28",
+        "minMs": "37.60",
+        "maxMs": "269.16",
+        "p50Ms": "113.86",
+        "p95Ms": "151.16",
+        "p99Ms": "255.25",
+        "errorRate": "0.00",
+        "checksPass": 72,
+        "checksFail": 0,
+        "checkRate": "100.00"
+      },
+      "thresholdsPassed": true
+    },
+    "baseline": {
+      "name": "baseline",
+      "vus": 1,
+      "duration": "60s",
+      "exitCode": 0,
+      "cpuPct": null,
+      "ramPct": null,
+      "metrics": {
+        "totalRequests": 141,
+        "failedRequests": 0,
+        "successfulRequests": 141,
+        "avgMs": "93.42",
+        "minMs": "36.91",
+        "maxMs": "300.36",
+        "p50Ms": "114.14",
+        "p95Ms": "128.47",
+        "p99Ms": "156.82",
+        "errorRate": "0.00",
+        "checksPass": 282,
+        "checksFail": 0,
+        "checkRate": "100.00"
+      },
+      "thresholdsPassed": true
+    },
+    "load": {
+      "name": "load",
+      "vus": 10,
+      "duration": "60s",
+      "exitCode": 0,
+      "cpuPct": null,
+      "ramPct": null,
+      "metrics": {
+        "totalRequests": 1377,
+        "failedRequests": 0,
+        "successfulRequests": 1377,
+        "avgMs": "104.95",
+        "minMs": "35.23",
+        "maxMs": "666.95",
+        "p50Ms": "112.61",
+        "p95Ms": "182.52",
+        "p99Ms": "324.37",
+        "errorRate": "0.00",
+        "checksPass": 2754,
+        "checksFail": 0,
+        "checkRate": "100.00"
+      },
+      "thresholdsPassed": true
+    },
+    "stress": {
+      "name": "stress",
+      "vus": 20,
+      "duration": "60s",
+      "exitCode": 0,
+      "cpuPct": null,
+      "ramPct": null,
+      "metrics": {
+        "totalRequests": 2541,
+        "failedRequests": 0,
+        "successfulRequests": 2541,
+        "avgMs": "141.35",
+        "minMs": "0.00",
+        "maxMs": "1785.03",
+        "p50Ms": "114.16",
+        "p95Ms": "324.16",
+        "p99Ms": "857.81",
+        "errorRate": "0.00",
+        "checksPass": 5082,
+        "checksFail": 0,
+        "checkRate": "100.00"
+      },
+      "thresholdsPassed": true
+    },
+    "recovery": {
+      "name": "recovery",
+      "vus": 1,
+      "duration": "30s",
+      "exitCode": 0,
+      "cpuPct": null,
+      "ramPct": null,
+      "metrics": {
+        "totalRequests": 72,
+        "failedRequests": 0,
+        "successfulRequests": 72,
+        "avgMs": "91.06",
+        "minMs": "37.05",
+        "maxMs": "148.95",
+        "p50Ms": "113.86",
+        "p95Ms": "123.57",
+        "p99Ms": "133.11",
+        "errorRate": "0.00",
+        "checksPass": 144,
+        "checksFail": 0,
+        "checkRate": "100.00"
+      },
+      "thresholdsPassed": true
+    }
+  }
+}

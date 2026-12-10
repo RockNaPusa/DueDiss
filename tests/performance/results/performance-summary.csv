@@ -1,0 +1,17 @@
+Metric,Baseline (1 VU),Load (10 VU),Stress (20 VU)
+Virtual Users,1,10,20
+Duration,60s,60s,60s
+Total Requests,141,1377,2541
+Successful Requests,141,1377,2541
+Failed Requests,0,0,0
+Avg Response Time (ms),93.42,104.95,141.35
+Min Response Time (ms),36.91,35.23,0.00
+Max Response Time (ms),300.36,666.95,1785.03
+p50 Response Time (ms),114.14,112.61,114.16
+p95 Response Time (ms),128.47,182.52,324.16
+p99 Response Time (ms),156.82,324.37,857.81
+Error Rate (%),0.00,0.00,0.00
+Check Pass Rate (%),100.00,100.00,100.00
+CPU Utilization (%),N/A,N/A,N/A
+Memory Utilization (%),N/A,N/A,N/A
+Thresholds Passed,true,true,true

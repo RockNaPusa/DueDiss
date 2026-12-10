@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>DueDiss Lab 10 Performance Report</title>
+<style>body{font-family:Arial,sans-serif;max-width:900px;margin:40px auto;padding:0 20px}
+h1{color:#333}svg{max-width:480px;margin:10px 0}.g{display:flex;flex-wrap:wrap;gap:20px}
+table{border-collapse:collapse;width:100%;margin:16px 0}th,td{border:1px solid #ddd;padding:8px;text-align:left}
+th{background:#f5f5f5}tr:nth-child(even){background:#fafafa}</style></head>
+<body>
+<h1>DueDiss – Lab 10 Performance Report</h1>
+<p>Generated: 2026-12-10T09:37:09.112Z</p>
+<h2>Graphs</h2>
+<div class="g"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 300">
+  <style>text{font-family:Arial,sans-serif}</style>
+  <text x="250" y="22" text-anchor="middle" font-size="15" font-weight="bold" fill="#222">Average Response Time</text>
+  <line x1="60" y1="240" x2="480" y2="240" stroke="#aaa"/>
+  <text x="14" y="150" text-anchor="middle" font-size="11" fill="#666" transform="rotate(-90 14 150)">ms</text>
+  
+      <rect x="90" y="140.8631057658295" width="60" height="99.13689423417051" fill="#4CAF50" rx="4"/>
+      <text x="120" y="134.8631057658295" text-anchor="middle" font-size="12" fill="#333">93.42</text>
+      <text x="120" y="256" text-anchor="middle" font-size="11" fill="#555">Baseline</text>
+      <rect x="180" y="128.6275203395826" width="60" height="111.37247966041743" fill="#2196F3" rx="4"/>
+      <text x="210" y="122.62752033958259" text-anchor="middle" font-size="12" fill="#333">104.95</text>
+      <text x="210" y="256" text-anchor="middle" font-size="11" fill="#555">Load</text>
+      <rect x="270" y="90" width="60" height="150" fill="#FF5722" rx="4"/>
+      <text x="300" y="84" text-anchor="middle" font-size="12" fill="#333">141.35</text>
+      <text x="300" y="256" text-anchor="middle" font-size="11" fill="#555">Stress</text>
+</svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 300">
+  <style>text{font-family:Arial,sans-serif}</style>
+  <text x="250" y="22" text-anchor="middle" font-size="15" font-weight="bold" fill="#222">Throughput</text>
+  <line x1="60" y1="240" x2="480" y2="240" stroke="#aaa"/>
+  <text x="14" y="150" text-anchor="middle" font-size="11" fill="#666" transform="rotate(-90 14 150)">req/s</text>
+  
+      <rect x="90" y="231.50943396226415" width="60" height="8.49056603773585" fill="#4CAF50" rx="4"/>
+      <text x="120" y="225.50943396226415" text-anchor="middle" font-size="12" fill="#333">2.4</text>
+      <text x="120" y="256" text-anchor="middle" font-size="11" fill="#555">Baseline</text>
+      <rect x="180" y="158.98584905660377" width="60" height="81.01415094339623" fill="#2196F3" rx="4"/>
+      <text x="210" y="152.98584905660377" text-anchor="middle" font-size="12" fill="#333">22.9</text>
+      <text x="210" y="256" text-anchor="middle" font-size="11" fill="#555">Load</text>
+      <rect x="270" y="90" width="60" height="150" fill="#FF5722" rx="4"/>
+      <text x="300" y="84" text-anchor="middle" font-size="12" fill="#333">42.4</text>
+      <text x="300" y="256" text-anchor="middle" font-size="11" fill="#555">Stress</text>
+</svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 300">
+  <style>text{font-family:Arial,sans-serif}</style>
+  <text x="250" y="22" text-anchor="middle" font-size="15" font-weight="bold" fill="#222">Error Rate</text>
+  <line x1="60" y1="240" x2="480" y2="240" stroke="#aaa"/>
+  <text x="14" y="150" text-anchor="middle" font-size="11" fill="#666" transform="rotate(-90 14 150)">%</text>
+  
+      <rect x="90" y="240" width="60" height="0" fill="#4CAF50" rx="4"/>
+      <text x="120" y="234" text-anchor="middle" font-size="12" fill="#333">0</text>
+      <text x="120" y="256" text-anchor="middle" font-size="11" fill="#555">Baseline</text>
+      <rect x="180" y="240" width="60" height="0" fill="#2196F3" rx="4"/>
+      <text x="210" y="234" text-anchor="middle" font-size="12" fill="#333">0</text>
+      <text x="210" y="256" text-anchor="middle" font-size="11" fill="#555">Load</text>
+      <rect x="270" y="240" width="60" height="0" fill="#FF5722" rx="4"/>
+      <text x="300" y="234" text-anchor="middle" font-size="12" fill="#333">0</text>
+      <text x="300" y="256" text-anchor="middle" font-size="11" fill="#555">Stress</text>
+</svg></div>
+<h2>Results Table</h2>
+<table><tr><th>Metric</th><th>Baseline</th><th>Load</th><th>Stress</th></tr>
+<tr><td>Virtual Users</td><td>1</td><td>10</td><td>20</td></tr>
+<tr><td>Duration</td><td>60s</td><td>60s</td><td>60s</td></tr>
+<tr><td>Total Requests</td><td>141</td><td>1377</td><td>2541</td></tr>
+<tr><td>Successful Requests</td><td>141</td><td>1377</td><td>2541</td></tr>
+<tr><td>Failed Requests</td><td>0</td><td>0</td><td>0</td></tr>
+<tr><td>Avg Response Time (ms)</td><td>93.42</td><td>104.95</td><td>141.35</td></tr>
+<tr><td>Min Response Time (ms)</td><td>36.91</td><td>35.23</td><td>0.00</td></tr>
+<tr><td>Max Response Time (ms)</td><td>300.36</td><td>666.95</td><td>1785.03</td></tr>
+<tr><td>p50 Response Time (ms)</td><td>114.14</td><td>112.61</td><td>114.16</td></tr>
+<tr><td>p95 Response Time (ms)</td><td>128.47</td><td>182.52</td><td>324.16</td></tr>
+<tr><td>p99 Response Time (ms)</td><td>156.82</td><td>324.37</td><td>857.81</td></tr>
+<tr><td>Error Rate (%)</td><td>0.00</td><td>0.00</td><td>0.00</td></tr>
+<tr><td>Check Pass Rate (%)</td><td>100.00</td><td>100.00</td><td>100.00</td></tr>
+<tr><td>CPU Utilization (%)</td><td>N/A</td><td>N/A</td><td>N/A</td></tr>
+<tr><td>Memory Utilization (%)</td><td>N/A</td><td>N/A</td><td>N/A</td></tr>
+<tr><td>Thresholds Passed</td><td>true</td><td>true</td><td>true</td></tr>
+</table>
+</body></html>

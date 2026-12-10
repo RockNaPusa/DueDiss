@@ -1,0 +1,122 @@
+
+         /\      Grafana   /‾‾/  
+    /\  /  \     |\  __   /  /   
+   /  \/    \    | |/ /  /   ‾‾\ 
+  /          \   |   (  |  (‾)  |
+ / __________ \  |_|\_\  \_____/ 
+
+
+     execution: local
+        script: C:\Users\USER\Desktop\DueDiss\tests\performance\performance-test.js
+        output: json (C:\Users\USER\Desktop\DueDiss\tests\performance\results\smoke-raw.json)
+
+     scenarios: (100.00%) 1 scenario, 1 max VUs, 45s max duration (incl. graceful stop):
+              * default: 1 looping VUs for 15s (gracefulStop: 30s)
+
+
+Run       [ 100% ] setup()
+default   [   0% ]
+
+running (02.0s), 1/1 VUs, 0 complete and 0 interrupted iterations
+default   [   2% ] 1 VUs  00.3s/15s
+
+running (03.0s), 1/1 VUs, 0 complete and 0 interrupted iterations
+default   [   9% ] 1 VUs  01.3s/15s
+
+running (04.0s), 1/1 VUs, 1 complete and 0 interrupted iterations
+default   [  16% ] 1 VUs  02.3s/15s
+
+running (05.0s), 1/1 VUs, 2 complete and 0 interrupted iterations
+default   [  22% ] 1 VUs  03.3s/15s
+
+running (06.0s), 1/1 VUs, 3 complete and 0 interrupted iterations
+default   [  29% ] 1 VUs  04.3s/15s
+
+running (07.0s), 1/1 VUs, 3 complete and 0 interrupted iterations
+default   [  36% ] 1 VUs  05.3s/15s
+
+running (08.0s), 1/1 VUs, 4 complete and 0 interrupted iterations
+default   [  42% ] 1 VUs  06.3s/15s
+
+running (09.0s), 1/1 VUs, 5 complete and 0 interrupted iterations
+default   [  49% ] 1 VUs  07.3s/15s
+
+running (10.0s), 1/1 VUs, 6 complete and 0 interrupted iterations
+default   [  56% ] 1 VUs  08.3s/15s
+
+running (11.0s), 1/1 VUs, 7 complete and 0 interrupted iterations
+default   [  62% ] 1 VUs  09.3s/15s
+
+running (12.0s), 1/1 VUs, 7 complete and 0 interrupted iterations
+default   [  69% ] 1 VUs  10.3s/15s
+
+running (13.0s), 1/1 VUs, 8 complete and 0 interrupted iterations
+default   [  76% ] 1 VUs  11.3s/15s
+
+running (14.0s), 1/1 VUs, 9 complete and 0 interrupted iterations
+default   [  82% ] 1 VUs  12.3s/15s
+
+running (15.0s), 1/1 VUs, 10 complete and 0 interrupted iterations
+default   [  89% ] 1 VUs  13.3s/15s
+
+running (16.0s), 1/1 VUs, 11 complete and 0 interrupted iterations
+default   [  96% ] 1 VUs  14.3s/15s
+
+running (17.0s), 1/1 VUs, 11 complete and 0 interrupted iterations
+default ↓ [ 100% ] 1 VUs  15s
+
+
+  █ THRESHOLDS 
+
+    checks
+    ✓ 'rate>0.99' rate=100.00%
+
+    http_req_duration{workflow:dashboard}
+    ✓ 'avg<1000' avg=99.28ms
+    ✓ 'p(95)<2000' p(95)=151.15ms
+
+    http_req_failed{workflow:dashboard}
+    ✓ 'rate<0.01' rate=0.00%
+    ✓ 'rate<0.10' rate=0.00%
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 72      4.174526/s
+    checks_succeeded...: 100.00% 72 out of 72
+    checks_failed......: 0.00%   0 out of 72
+
+    ✓ tasks: status 200
+    ✓ tasks: has tasks array
+    ✓ shame: status 200
+    ✓ shame: has count
+    ✓ badges: status 200
+    ✓ badges: 6 badges
+
+    CUSTOM
+    workflow_duration..............: avg=298.91ms min=265ms   med=273.5ms  max=579ms    p(90)=280ms    p(95)=414.54ms p(99)=546.11ms
+
+    HTTP
+    http_req_duration..............: avg=106.15ms min=37.59ms med=116.49ms max=269.16ms p(90)=127.53ms p(95)=157.57ms p(99)=250.08ms
+      { expected_response:true }...: avg=106.94ms min=37.59ms med=116.58ms max=269.16ms p(90)=127.54ms p(95)=159.03ms p(99)=250.48ms
+      { workflow:dashboard }.......: avg=99.28ms  min=37.59ms med=113.85ms max=269.16ms p(90)=123.78ms p(95)=151.15ms p(99)=255.25ms
+    http_req_failed................: 2.04% 1 out of 49
+      { workflow:dashboard }.......: 0.00% 0 out of 36
+    http_reqs......................: 49    2.840997/s
+
+    EXECUTION
+    iteration_duration.............: avg=1.29s    min=1.26s   med=1.27s    max=1.57s    p(90)=1.28s    p(95)=1.41s    p(99)=1.54s   
+    iterations.....................: 12    0.695754/s
+    vus............................: 1     min=0       max=1
+    vus_max........................: 1     min=1       max=1
+
+    NETWORK
+    data_received..................: 89 kB 5.2 kB/s
+    data_sent......................: 15 kB 867 B/s
+
+
+
+
+running (17.2s), 0/1 VUs, 12 complete and 0 interrupted iterations
+default ✓ [ 100% ] 1 VUs  15s
+
