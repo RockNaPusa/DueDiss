@@ -13,9 +13,10 @@ const cleanShare = (user, ids) => {
   return [...new Set(ids.map(String))].filter((id) => friends.has(id));
 };
 
-// Anti-XP-farming: a task checked off within this many seconds of being created is suspicious
+// Anti-XP-farming: a task checked off within this many seconds of being created is suspicious.
+// Sir Jed's rule: it earns NOTHING and goes straight to the Hall of Shame.
 const FARMING_WINDOW_SECONDS = 60;
-const FARMING_XP = 5;
+const FARMING_XP = 0;
 
 const log = (user, action, task, details = '') =>
   AuditLog.create({ user: user._id, task: task ? task._id : undefined, action, details });
@@ -130,21 +131,31 @@ exports.completeTask = async (req, res) => {
     task.completedAt = now;
     task.completedLate = late;
     task.xpEarned = xpEarned;
-    task.inHallOfFame = !late; // late tasks stay in the Hall of Shame
-    task.statusHistory.push({ status: late ? 'completed_late' : 'completed_on_time', at: now });
+    task.farmFlagged = farming;
+    // On time -> Hall of Fame. Late OR flagged as farming -> Hall of Shame.
+    task.inHallOfFame = !late && !farming;
+    if (farming) task.inHallOfShame = true;
+    task.statusHistory.push({
+      status: farming ? 'completed_farmed' : late ? 'completed_late' : 'completed_on_time',
+      at: now,
+    });
     await task.save();
 
     user.xp += xpEarned;
     user.level = getLevelInfo(user.xp).level;
-    if (!late && !farming) {
+    if (farming) {
+      // XP farming counts as a loss: it breaks the win streak
+      user.loseStreak += 1;
+      user.winStreak = 0;
+    } else if (!late) {
       user.tasksOnTime += 1;
       user.winStreak += 1;
       user.loseStreak = 0;
     } // a late completion changes no streak: the miss was already counted when the deadline passed
     const newBadges = awardNewBadges(user);
 
-    // External services (both fail safely)
-    const bonus = task.priority === 'High' || user.winStreak >= STREAK_BONUS_THRESHOLD;
+    // External services (both fail safely). A farmed task earns no bonus meme.
+    const bonus = !farming && (task.priority === 'High' || user.winStreak >= STREAK_BONUS_THRESHOLD);
     const stats = await getUserStats(user);
     const [riskLevel, gifUrl] = await Promise.all([getRiskLevel(stats), getVictoryGif(bonus)]);
     user.riskLevel = riskLevel;
@@ -152,15 +163,19 @@ exports.completeTask = async (req, res) => {
 
     task.memeUrl = gifUrl || '';
     await task.save();
-    await log(user, late ? 'COMPLETED_LATE' : 'COMPLETED_ON_TIME', task, `${task.title} (+${xpEarned} XP)`);
     if (farming) {
-      await log(user, 'XP_FARMING_FLAGGED', task, `Completed ${Math.round(secondsAlive)}s after creating it`);
+      await log(user, 'XP_FARMING_FLAGGED', task, `Completed ${Math.round(secondsAlive)}s after creating it (0 XP)`);
+    } else {
+      await log(user, late ? 'COMPLETED_LATE' : 'COMPLETED_ON_TIME', task, `${task.title} (+${xpEarned} XP)`);
     }
 
     res.json({
       task, xpEarned, late, newBadges, riskLevel,
       farming: farming
-        ? { flagged: true, reason: `Checked off ${Math.round(secondsAlive)}s after creating it. XP capped at ${FARMING_XP}.` }
+        ? {
+            flagged: true,
+            reason: `Checked off ${Math.round(secondsAlive)}s after you created it. 0 XP, and it goes to the Hall of Shame.`,
+          }
         : { flagged: false },
       meme: { url: gifUrl, bonus }, // bonus = show the clapping black cat + "Yey Cat" image
       user: userSummary(user),
@@ -206,6 +221,9 @@ exports.applyMercyRule = async (req, res) => {
     const user = req.user;
     const task = await Task.findOne({ _id: req.params.id, user: user._id });
     if (!task || !task.inHallOfShame) return res.status(404).json({ message: 'That task is not in the Hall of Shame' });
+    if (task.farmFlagged) {
+      return res.status(400).json({ message: 'Mercy Rule is for late tasks, not XP farming.' });
+    }
 
     const wasPending = task.status === 'pending';
     if (wasPending) {

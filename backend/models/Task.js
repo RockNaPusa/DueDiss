@@ -20,6 +20,7 @@ const taskSchema = new mongoose.Schema(
     inHallOfShame: { type: Boolean, default: false }, // set automatically when the deadline passes
     inHallOfFame: { type: Boolean, default: false }, // on-time completions + Mercy Rule moves
     lateConfession: { type: Boolean, default: false }, // the gray "Verified Late" tag
+    farmFlagged: { type: Boolean, default: false }, // completed under 60s after creating it = XP farming
     memeUrl: { type: String, default: '' }, // victory meme earned (Hall of Fame)
 
     // Embedded status history array (shows embedded data modeling)
