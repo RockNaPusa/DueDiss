@@ -1,0 +1,42 @@
+# Render Blueprint for DueDiss.
+# In Render: New + > Blueprint > pick the RockNaPusa/DueDiss repo.
+# Render reads this file and creates both services. You still paste the
+# secret values (MONGO_URI, JWT_SECRET, API keys) in the dashboard.
+services:
+  - type: web
+    name: duediss-ml
+    runtime: python
+    rootDir: ml
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn app:app --bind 0.0.0.0:$PORT
+    healthCheckPath: /health
+
+  - type: web
+    name: duediss-api
+    runtime: node
+    rootDir: backend
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DNS_SERVERS
+        value: "off"
+      - key: ML_API_URL
+        fromService:
+          type: web
+          name: duediss-ml
+          property: hostport
+      - key: MONGO_URI
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: CLIENT_URL
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GIPHY_API_KEY
+        sync: false

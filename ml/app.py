@@ -1,3 +1,4 @@
+import os
 from flask import Flask, request, jsonify
 try:
     from flask_cors import CORS  # optional: the Node backend calls us server-to-server
@@ -96,5 +97,8 @@ def predict():
 
 
 if __name__ == "__main__":
-    print("Starting DueDiss ML API...")
-    app.run(host="0.0.0.0", port=5001, debug=False)
+    # Render (and most hosts) tell us which port to use through the PORT variable.
+    # On your own laptop there is no PORT, so we fall back to 5001.
+    port = int(os.environ.get("PORT", 5001))
+    print(f"Starting DueDiss ML API on port {port}...")
+    app.run(host="0.0.0.0", port=port, debug=False)
