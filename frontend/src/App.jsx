@@ -33,6 +33,7 @@ import {
   Flame,
   PanelLeftClose,
   PanelLeftOpen,
+  Menu,
 } from 'lucide-react';
 import { apiClient, TOKEN_KEY } from './api';
 import AuthScreen from './AuthScreen';
@@ -113,6 +114,7 @@ function normalizeTask(raw) {
     isOverdue: Boolean(raw.isOverdue),
     completedLate: Boolean(raw.completedLate),
     lateConfession: Boolean(raw.lateConfession || raw.verifiedLate),
+    farmFlagged: Boolean(raw.farmFlagged),
     xpEarned: Number(raw.xpEarned ?? raw.xpValue ?? 0),
     memeUrl: raw.memeUrl || '',
     sharedWith: Array.isArray(raw.sharedWith)
@@ -201,6 +203,23 @@ function evaluateSuspiciousXp({ title, subtitle, description, deadlineIso, prior
   return { suspicious: false, reason: '' };
 }
 
+// True while the screen is tablet-sized or smaller, so the sidebar becomes a drawer.
+function useIsCompact(query = '(max-width: 1024px)') {
+  const [compact, setCompact] = useState(() =>
+    typeof window !== 'undefined' ? window.matchMedia(query).matches : false
+  );
+
+  useEffect(() => {
+    const mq = window.matchMedia(query);
+    const onChange = (e) => setCompact(e.matches);
+    mq.addEventListener('change', onChange);
+    setCompact(mq.matches);
+    return () => mq.removeEventListener('change', onChange);
+  }, [query]);
+
+  return compact;
+}
+
 function useTypewriter(text, speed = 15) {
   const [count, setCount] = useState(0);
 
@@ -280,6 +299,13 @@ function TaskCard({ task, onOpenDetail, onToggleComplete }) {
 
           {task.lateConfession && (
             <span className="verified-late-tag">Verified Late</span>
+          )}
+
+          {task.farmFlagged && (
+            <span className="farmed-tag" title="Completed under 60 seconds: 0 XP">
+              <ShieldAlert size={11} />
+              FARMED
+            </span>
           )}
 
           {task.sharedWith.length > 0 && (
@@ -988,6 +1014,8 @@ const SIDEBAR_ITEMS = [
 
 function Sidebar({
   collapsed,
+  drawerOpen,
+  onCloseDrawer,
   activeTab,
   onSelect,
   counts,
@@ -999,7 +1027,15 @@ function Sidebar({
   loseStreak,
 }) {
   return (
-    <aside className={`side-nav ${collapsed ? 'is-collapsed' : ''}`} aria-label="Main navigation">
+    <aside
+      className={`side-nav ${collapsed ? 'is-collapsed' : ''} ${drawerOpen ? 'is-drawer-open' : ''}`}
+      aria-label="Main navigation"
+    >
+      <button type="button" className="drawer-close" onClick={onCloseDrawer}>
+        Menu
+        <X size={16} />
+      </button>
+
       <nav className="side-nav-list">
         {SIDEBAR_ITEMS.map(({ id, icon: Icon }) => (
           <button
@@ -1200,6 +1236,7 @@ function CalendarView({ tasks, onOpenTask }) {
         </div>
       </div>
 
+      <div className="calendar-scroll">
       <div className="calendar-grid">
         {WEEKDAYS.map((w) => (
           <div key={w} className="calendar-weekday">{w}</div>
@@ -1230,6 +1267,7 @@ function CalendarView({ tasks, onOpenTask }) {
             </button>
           );
         })}
+      </div>
       </div>
 
       <div className="calendar-agenda">
@@ -1418,7 +1456,16 @@ function Dashboard({ currentUser, onLogout }) {
     }
   });
 
+  const isCompact = useIsCompact();
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+
+  // On a phone or tablet the same button slides the drawer in and out.
+  // On a laptop it collapses the sidebar to icons, as before.
   const toggleSidebar = () => {
+    if (isCompact) {
+      setMobileNavOpen((prev) => !prev);
+      return;
+    }
     setSidebarCollapsed((prev) => {
       try {
         localStorage.setItem('duediss-sidebar', prev ? 'open' : 'collapsed');
@@ -1428,6 +1475,25 @@ function Dashboard({ currentUser, onLogout }) {
       return !prev;
     });
   };
+
+  const drawerOpen = isCompact && mobileNavOpen;
+
+  // Going back to a wide screen must never leave the drawer stuck open
+  useEffect(() => {
+    if (!isCompact) setMobileNavOpen(false);
+  }, [isCompact]);
+
+  // Freeze the page behind the drawer, and let Escape close it
+  useEffect(() => {
+    if (!drawerOpen) return undefined;
+    document.body.classList.add('has-drawer-open');
+    const onKey = (e) => e.key === 'Escape' && setMobileNavOpen(false);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.body.classList.remove('has-drawer-open');
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [drawerOpen]);
 
   const [tasks, setTasks] = useState([]);
   const [friends, setFriends] = useState([]);
@@ -1592,7 +1658,10 @@ function Dashboard({ currentUser, onLogout }) {
   );
 
   const hallOfFameTasks = useMemo(
-    () => tasks.filter((t) => t.status === 'completed' && (!t.completedLate || t.lateConfession)),
+    () =>
+      tasks.filter(
+        (t) => t.status === 'completed' && !t.farmFlagged && (!t.completedLate || t.lateConfession)
+      ),
     [tasks]
   );
 
@@ -1602,7 +1671,7 @@ function Dashboard({ currentUser, onLogout }) {
         (t) =>
           !t.lateConfession &&
           ((t.status === 'pending' && (t.isOverdue || new Date(t.deadline).getTime() < Date.now())) ||
-            (t.status === 'completed' && t.completedLate))
+            (t.status === 'completed' && (t.completedLate || t.farmFlagged)))
       ),
     [tasks]
   );
@@ -1821,10 +1890,25 @@ function Dashboard({ currentUser, onLogout }) {
             type="button"
             className="sidebar-toggle"
             onClick={toggleSidebar}
-            aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-            title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            aria-label={
+              isCompact
+                ? mobileNavOpen
+                  ? 'Close menu'
+                  : 'Open menu'
+                : sidebarCollapsed
+                ? 'Expand sidebar'
+                : 'Collapse sidebar'
+            }
+            aria-expanded={isCompact ? mobileNavOpen : undefined}
+            title={isCompact ? 'Menu' : sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
           >
-            {sidebarCollapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
+            {isCompact ? (
+              <Menu size={18} />
+            ) : sidebarCollapsed ? (
+              <PanelLeftOpen size={18} />
+            ) : (
+              <PanelLeftClose size={18} />
+            )}
           </button>
           <button
             type="button"
@@ -1871,14 +1955,27 @@ function Dashboard({ currentUser, onLogout }) {
         </div>
       </header>
 
+      {drawerOpen && (
+        <button
+          type="button"
+          className="nav-scrim"
+          aria-label="Close menu"
+          onClick={() => setMobileNavOpen(false)}
+        />
+      )}
+
       <div className={`main-layout ${sidebarCollapsed ? 'is-collapsed' : ''}`}>
         <Sidebar
           collapsed={sidebarCollapsed}
+          drawerOpen={drawerOpen}
+          onCloseDrawer={() => setMobileNavOpen(false)}
           activeTab={activeTab}
-          onSelect={setActiveTab}
+          onSelect={(tab) => {
+            setActiveTab(tab);
+            setMobileNavOpen(false);
+          }}
           counts={{
             Dashboard: pendingTasks.length,
-            'Hall of Shame': hallOfShameTasks.length,
             Friends: sharedTasks.filter((t) => t.status === 'pending').length,
           }}
           level={level}
@@ -2036,13 +2133,20 @@ function Dashboard({ currentUser, onLogout }) {
                         <strong>{item.title}</strong>
                         <span>{formatDateTime(item.deadline)}</span>
                       </div>
-                      <button
-                        type="button"
-                        className="mercy-action-btn"
-                        onClick={() => handleApplyMercyRule(item.id)}
-                      >
-                        Mercy Rule
-                      </button>
+                      {item.farmFlagged ? (
+                        <span className="farmed-tag" title="Finished under 60 seconds: 0 XP, no Mercy Rule">
+                          <ShieldAlert size={11} />
+                          FARMED
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          className="mercy-action-btn"
+                          onClick={() => handleApplyMercyRule(item.id)}
+                        >
+                          Mercy Rule
+                        </button>
+                      )}
                     </li>
                   ))}
                 </ul>
