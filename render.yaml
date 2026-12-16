@@ -26,10 +26,7 @@ services:
       - key: DNS_SERVERS
         value: "off"
       - key: ML_API_URL
-        fromService:
-          type: web
-          name: duediss-ml
-          property: hostport
+        sync: false
       - key: MONGO_URI
         sync: false
       - key: JWT_SECRET
