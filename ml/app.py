@@ -14,14 +14,6 @@ app = Flask(__name__)
 if CORS:
     CORS(app)
 
-# Locate the trained model
-BASE_DIR = Path(__file__).resolve().parent
-MODEL_PATH = BASE_DIR / "procrastination_model.pkl"
-
-# Load trained AI model
-with open(MODEL_PATH, "rb") as file:
-    model = pickle.load(file)
-
 # Required input fields
 FEATURES = [
     "active_tasks_count",
@@ -29,6 +21,36 @@ FEATURES = [
     "high_priority_count",
     "win_streak"
 ]
+
+# Locate the trained model
+BASE_DIR = Path(__file__).resolve().parent
+MODEL_PATH = BASE_DIR / "procrastination_model.pkl"
+
+CSV_PATH = BASE_DIR / "mockdata-for-ml-training.csv"
+
+
+def train_from_csv():
+    """Train the same Decision Tree as train_model.py, straight from the CSV."""
+    from sklearn.tree import DecisionTreeClassifier
+    data = pd.read_csv(CSV_PATH)
+    X = data[FEATURES]
+    y = data["risk_level"].astype(str).str.strip()
+    tree = DecisionTreeClassifier(max_depth=5, random_state=42)
+    tree.fit(X, y)
+    return tree
+
+
+# Load trained AI model. If the .pkl was saved with a different scikit-learn
+# version (this happens on Render), retrain it from the CSV instead of crashing.
+try:
+    with open(MODEL_PATH, "rb") as file:
+        model = pickle.load(file)
+    print("Loaded model from procrastination_model.pkl")
+except Exception as err:
+    print(f"Could not load the .pkl ({err}); retraining from the CSV...")
+    model = train_from_csv()
+    print("Model retrained from mockdata-for-ml-training.csv")
+
 
 
 @app.route("/health", methods=["GET"])
