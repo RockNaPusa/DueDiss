@@ -4,9 +4,13 @@ const express = require('express');
 const cors = require('cors');
 const mongoose = require('mongoose');
 const { seedRoasts } = require('./utils/seedRoasts');
+const { securityHeaders, apiLimiter, cleanBody, hideServerErrors } = require('./middleware/security');
 
 const app = express();
 app.set('trust proxy', 1); // we run behind Render's proxy once deployed
+app.disable('x-powered-by'); // don't tell attackers we run Express
+app.use(securityHeaders);
+app.use(hideServerErrors);
 
 // ---------- CORS ----------
 // CLIENT_URL can hold several addresses separated by commas, e.g.
@@ -36,6 +40,8 @@ app.use(
   })
 );
 app.use(express.json({ limit: '1mb' })); // room for a resized profile picture
+app.use(cleanBody); // remove MongoDB tricks like {"$gt": ""}
+app.use('/api', apiLimiter);
 
 // ---------- Routes ----------
 // Render pings "/" to see if the service is awake
