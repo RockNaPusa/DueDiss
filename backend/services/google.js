@@ -5,15 +5,21 @@
 const GOOGLE_ISSUERS = ['accounts.google.com', 'https://accounts.google.com'];
 
 const allowedDomains = () =>
-  String(process.env.ALLOWED_EMAIL_DOMAINS || 'gmail.com')
+  String(process.env.ALLOWED_EMAIL_DOMAINS || '*')
     .split(',')
     .map((d) => d.trim().toLowerCase())
     .filter(Boolean);
 
+// ALLOWED_EMAIL_DOMAINS=*  -> any Google account (school / work accounts too)
+const allowsAnyDomain = () => allowedDomains().includes('*');
+
 const isAllowedEmail = (email) => {
   const domain = String(email || '').toLowerCase().split('@')[1] || '';
-  return allowedDomains().includes(domain);
+  if (!domain) return false;
+  return allowsAnyDomain() || allowedDomains().includes(domain);
 };
+
+const domainsText = () => (allowsAnyDomain() ? 'Google' : allowedDomains().map((d) => '@' + d).join(', '));
 
 // Returns { googleId, email, name, picture } or throws an Error with a friendly message
 const verifyGoogleCredential = async (credential) => {
@@ -41,7 +47,7 @@ const verifyGoogleCredential = async (credential) => {
   if (Number(info.exp) * 1000 < Date.now()) throw new Error('Google sign-in expired. Try again.');
   if (String(info.email_verified) !== 'true') throw new Error('Your Google email is not verified.');
   if (!isAllowedEmail(info.email)) {
-    throw new Error(`Only ${allowedDomains().map((d) => '@' + d).join(', ')} accounts can join DueDiss.`);
+    throw new Error(`Only ${domainsText()} accounts can join DueDiss.`);
   }
 
   return {
@@ -52,4 +58,4 @@ const verifyGoogleCredential = async (credential) => {
   };
 };
 
-module.exports = { verifyGoogleCredential, isAllowedEmail, allowedDomains };
+module.exports = { verifyGoogleCredential, isAllowedEmail, allowedDomains, allowsAnyDomain };

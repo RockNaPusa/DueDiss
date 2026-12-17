@@ -95,7 +95,7 @@ export default function AuthScreen({ theme, onAuthenticated }) {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [shake, setShake] = useState(false);
-  const [config, setConfig] = useState({ googleClientId: '', googleOnlySignup: false, allowedDomains: ['gmail.com'] });
+  const [config, setConfig] = useState({ googleClientId: '', googleOnlySignup: false, allowedDomains: ['*'] });
   const [googleReady, setGoogleReady] = useState(false);
   const [tick, setTick] = useState(0);
 
@@ -109,7 +109,9 @@ export default function AuthScreen({ theme, onAuthenticated }) {
 
   const isRegister = mode === 'register';
   const googleOnly = config.googleOnlySignup && Boolean(config.googleClientId);
-  const domainText = (config.allowedDomains || ['gmail.com']).map((d) => `@${d}`).join(' or ');
+  const domains = config.allowedDomains || ['*'];
+  const anyDomain = domains.includes('*');
+  const domainText = anyDomain ? 'any' : domains.map((d) => `@${d}`).join(' or ');
 
   useEffect(() => {
     const id = setInterval(() => setTick((t) => (t + 1) % TICKER.length), 3200);
@@ -207,11 +209,11 @@ export default function AuthScreen({ theme, onAuthenticated }) {
 
     if (isRegister) {
       if (googleOnly) {
-        setError('Press the Google button below to finish. That is how we check your Gmail is real.');
+        setError('Press the Google button below to finish. That is how we check your account is real.');
         return;
       }
       const domain = email.trim().toLowerCase().split('@')[1] || '';
-      if (!(config.allowedDomains || ['gmail.com']).includes(domain)) {
+      if (!domain || (!anyDomain && !domains.includes(domain))) {
         setError(`Use a ${domainText} address.`);
         return;
       }
@@ -296,7 +298,9 @@ export default function AuthScreen({ theme, onAuthenticated }) {
             <p className="auth-subtitle">
               {isRegister
                 ? googleOnly
-                  ? `Pick a username and password, then confirm your Gmail with Google.`
+                  ? `Pick a username and password, then confirm with your Google account.`
+                  : anyDomain
+                  ? 'Use your email and a password.'
                   : `Only ${domainText} addresses can join.`
                 : 'Log in to face your deadlines.'}
             </p>
@@ -319,7 +323,7 @@ export default function AuthScreen({ theme, onAuthenticated }) {
 
           {(!isRegister || !googleOnly) && (
             <label className="auth-field">
-              <span>{isRegister ? 'Gmail' : 'Email'}</span>
+              <span>Email</span>
               <input
                 type="email"
                 value={email}
@@ -369,7 +373,7 @@ export default function AuthScreen({ theme, onAuthenticated }) {
           )}
 
           <p className="auth-legal">
-            By continuing you agree to be roasted about your deadlines. We only use your Gmail to log you in.
+            By continuing you agree to be roasted about your deadlines. We only use your email to log you in.
           </p>
         </form>
       </div>
