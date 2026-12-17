@@ -20,7 +20,9 @@ apiClient.interceptors.response.use(
   (res) => res,
   (err) => {
     const url = err?.config?.url || '';
-    if (err?.response?.status === 401 && !url.includes('/auth/login') && !url.includes('/auth/register')) {
+    // A wrong password (login, Google, or "current password" in Settings) is not an expired session
+    const isPasswordCheck = /\/auth\/(login|register|google|password)/.test(url);
+    if (err?.response?.status === 401 && !isPasswordCheck) {
       localStorage.removeItem(TOKEN_KEY);
       window.dispatchEvent(new Event('duediss-logout'));
     }
