@@ -3480,3 +3480,89 @@ body.has-drawer-open {
     align-items: stretch;
   }
 }
+
+/* ---- Login page: steps, "please fill in" messages ---- */
+.auth-field input.is-problem,
+.auth-password.is-problem input {
+  border-color: var(--hot-text);
+}
+
+.auth-problem,
+.auth-hint-line {
+  font-style: normal;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.auth-problem {
+  color: var(--hot-text);
+}
+
+.auth-hint-line {
+  color: var(--mute);
+}
+
+.auth-step {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 4px;
+  font-size: 14px;
+}
+
+.auth-step-num {
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background-color: var(--card);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.auth-step-num.is-done {
+  background-color: var(--neon);
+  border-color: var(--neon);
+  color: #000;
+}
+
+.auth-locked {
+  padding: 12px;
+  border: 1px dashed var(--line);
+  border-radius: 10px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--mute);
+}
+
+.auth-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.auth-error-action {
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--hot-text);
+  background: transparent;
+  color: var(--hot-text);
+  font-weight: 700;
+  font-size: 12px;
+}
+
+.auth-switch-line {
+  text-align: center;
+  font-size: 13px;
+  color: var(--mute);
+}
+
+.auth-legal a {
+  color: var(--mute);
+}
