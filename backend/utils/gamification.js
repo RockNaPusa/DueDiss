@@ -50,6 +50,9 @@ const userSummary = (user) => ({
   riskLevel: user.riskLevel,
   roasterMuted: user.roasterMuted,
   roastsReceived: user.roastsReceived,
+  settings: typeof user.getSettings === 'function' ? user.getSettings() : undefined,
+  hasPassword: user.passwordSet !== false,
+  googleLinked: Boolean(user.googleId),
 });
 
 module.exports = {

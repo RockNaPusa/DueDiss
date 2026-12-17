@@ -1,11 +1,25 @@
 const router = require('express').Router();
-const { register, login, getMe, updateProfile } = require('../controllers/authController');
+const c = require('../controllers/authController');
 const protect = require('../middleware/authMiddleware');
-const { loginLimiter, registerLimiter } = require('../middleware/security');
+const { loginLimiter, registerLimiter, rateLimit } = require('../middleware/security');
 
-router.post('/register', registerLimiter, register);
-router.post('/login', loginLimiter, login);
-router.get('/me', protect, getMe);
-router.put('/profile', protect, updateProfile);
+// Google sign-in: 20 tries per 15 minutes per IP
+const googleLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 20, message: 'Too many Google sign-in attempts.' });
+// Password change: 10 tries per 15 minutes per account
+const passwordLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  message: 'Too many password attempts.',
+  keyFn: (req) => `${req.ip}|${req.headers.authorization || ''}`,
+});
+
+router.get('/config', c.getConfig);
+router.post('/register', registerLimiter, c.register);
+router.post('/login', loginLimiter, c.login);
+router.post('/google', googleLimiter, c.googleAuth);
+router.get('/me', protect, c.getMe);
+router.put('/profile', protect, c.updateProfile);
+router.put('/settings', protect, c.updateSettings);
+router.put('/password', protect, passwordLimiter, c.changePassword);
 
 module.exports = router;
