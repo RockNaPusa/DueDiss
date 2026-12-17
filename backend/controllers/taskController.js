@@ -1,4 +1,5 @@
 const Task = require('../models/Task');
+const User = require('../models/User');
 const AuditLog = require('../models/AuditLog');
 const {
   XP_BY_PRIORITY, STREAK_BONUS_THRESHOLD, BADGES, getLevelInfo, awardNewBadges, userSummary,
@@ -6,11 +7,14 @@ const {
 const { getRiskLevel, getVictoryGif } = require('../services/externalApis');
 const { refreshOverdue, getUserStats } = require('../services/taskService');
 
-// Only keep ids that are actually the user's friends
-const cleanShare = (user, ids) => {
+// Only keep ids that are (1) accepted friends and (2) have "Allow task sharing" ON in Settings
+const cleanShare = async (user, ids) => {
   if (!Array.isArray(ids)) return [];
   const friends = new Set((user.friends || []).map(String));
-  return [...new Set(ids.map(String))].filter((id) => friends.has(id));
+  const wanted = [...new Set(ids.map(String))].filter((id) => friends.has(id));
+  if (wanted.length === 0) return [];
+  const allowed = await User.find({ _id: { $in: wanted }, 'settings.allowTaskSharing': { $ne: false } }).select('_id');
+  return allowed.map((u) => u._id);
 };
 
 // Anti-XP-farming: a task checked off within this many seconds of being created is suspicious.
@@ -36,7 +40,7 @@ exports.createTask = async (req, res) => {
     }
     const task = await Task.create({
       user: req.user._id, title, subtitle: subtitle || '', description, priority,
-      sharedWith: cleanShare(req.user, sharedWith),
+      sharedWith: await cleanShare(req.user, sharedWith),
       deadline: new Date(deadline),
       statusHistory: [{ status: 'pending' }],
     });
@@ -71,7 +75,7 @@ exports.updateTask = async (req, res) => {
     if (task.status !== 'pending') return res.status(400).json({ message: 'Only active tasks can be edited' });
 
     const { title, subtitle, description, priority, deadline, sharedWith } = req.body;
-    if (sharedWith !== undefined) task.sharedWith = cleanShare(req.user, sharedWith);
+    if (sharedWith !== undefined) task.sharedWith = await cleanShare(req.user, sharedWith);
     if (deadline !== undefined) {
       if (task.isOverdue) {
         return res.status(400).json({ message: 'Overdue tasks cannot get a new deadline (no dodging the Hall of Shame)' });
