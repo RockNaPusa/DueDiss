@@ -1,4 +1,5 @@
-// Outside-world calls: Chani's ML API, Giphy, Gemini. Every one fails safely.
+// Outside-world calls: Chani's ML API, Giphy, AI roasts. Every one fails safely.
+const { generate } = require('./llm');
 
 const RISK_LEVELS = ['Mild', 'Medium', 'Savage'];
 
@@ -60,21 +61,19 @@ const getVictoryGif = async (bonus) => {
   }
 };
 
-// ---- Google Gemini: few-shot prompt, 3-second timeout (caller handles the fallback) ----
+// ---- AI roast: few-shot prompt sent through the fallback cascade in services/llm.js ----
+// Gemini (all keys/models) -> Groq -> OpenRouter. The caller handles "everything failed".
 const TONE = {
   Mild: 'a slightly annoyed, passive-aggressive observer, because the user is actually doing well',
   Medium: 'sarcastic and warning, because the user has a couple of overdue tasks',
   Savage: 'aggressive with heavy insults about their procrastination, because the user has 3+ overdue tasks',
 };
 
-const getGeminiRoast = async ({ riskLevel, taskTitle, examples }) => {
-  if (!process.env.GEMINI_API_KEY) throw new Error('No GEMINI_API_KEY');
-  const model = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
-
+const getAiRoast = async ({ riskLevel, taskTitle, examples }) => {
   const prompt = [
     `You are roaster.ai, a sarcastic productivity-app roaster. Risk level: ${riskLevel}. Tone: ${TONE[riskLevel]}.`,
     taskTitle
-      ? `The user's overdue task is titled: "${taskTitle}".`
+      ? `The user's overdue task is titled: "${String(taskTitle).slice(0, 120)}".`
       : 'The user has no overdue tasks right now.',
     examples.length ? `Examples of the style for this level:\n- ${examples.join('\n- ')}` : '',
     'Write exactly ONE new sentence in that style. Roast the procrastination only: no profanity, nothing about identity, appearance or family. Return only the sentence.',
@@ -82,23 +81,18 @@ const getGeminiRoast = async ({ riskLevel, taskTitle, examples }) => {
     .filter(Boolean)
     .join('\n\n');
 
-  const res = await fetchWithTimeout(
-    `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': process.env.GEMINI_API_KEY },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: prompt }] }],
-        generationConfig: { temperature: 1, maxOutputTokens: 300 },
-      }),
+  const { text, provider } = await generate(prompt, {
+    temperature: 1,
+    maxTokens: 300,
+    timeoutMs: 3000, // each try
+    totalMs: 6000, // whole cascade: the roast panel should never hang
+    validate: (t) => {
+      const clean = t.replace(/^["'\s]+|["'\s]+$/g, '');
+      if (clean.length < 8 || clean.length > 400) throw new Error('roast too short or too long');
+      return clean;
     },
-    3000
-  );
-  if (!res.ok) throw new Error(`Gemini status ${res.status}`);
-  const data = await res.json();
-  const text = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
-  if (!text) throw new Error('Gemini returned empty text');
-  return text;
+  });
+  return { text: text.replace(/^["'\s]+|["'\s]+$/g, ''), provider };
 };
 
-module.exports = { RISK_LEVELS, localRisk, getRiskLevel, getVictoryGif, getGeminiRoast };
+module.exports = { RISK_LEVELS, localRisk, getRiskLevel, getVictoryGif, getAiRoast };
