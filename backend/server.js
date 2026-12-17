@@ -59,6 +59,7 @@ app.use('/api/tasks', require('./routes/taskRoutes'));
 app.use('/api/roasts', require('./routes/roastRoutes'));
 app.use('/api/friends', require('./routes/friendRoutes'));
 app.use('/api/ai', require('./routes/aiRoutes'));
+app.use('/api/leaderboard', require('./routes/leaderboardRoutes'));
 
 // 404 + catch-all error handler
 app.use((req, res) => res.status(404).json({ message: 'Route not found' }));
