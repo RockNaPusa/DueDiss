@@ -14,7 +14,7 @@ app.use(hideServerErrors);
 
 // ---------- CORS ----------
 // CLIENT_URL can hold several addresses separated by commas, e.g.
-//   CLIENT_URL=https://duediss.vercel.app,http://localhost:5173
+//   CLIENT_URL=https://duediss.onrender.com,http://localhost:5173
 const allowed = (process.env.CLIENT_URL || 'http://localhost:5173')
   .split(',')
   .map((s) => s.trim().replace(/\/$/, ''))
@@ -25,8 +25,6 @@ const isAllowedOrigin = (origin) => {
   if (allowed.includes(clean)) return true;
   // any port on this machine, for local development
   if (/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(clean)) return true;
-  // Vercel builds a new preview address for every push; allow our own project's previews
-  if (/^https:\/\/[a-z0-9-]+\.vercel\.app$/i.test(clean)) return true;
   return false;
 };
 

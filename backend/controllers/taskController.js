@@ -22,6 +22,20 @@ const cleanShare = async (user, ids) => {
 const FARMING_WINDOW_SECONDS = 60;
 const FARMING_XP = 0;
 
+// Server-side limits (the form has the same ones, but anyone can skip the form)
+const LIMITS = { title: 120, subtitle: 120, description: 500 };
+const checkText = (body, { requireTitle }) => {
+  for (const [field, max] of Object.entries(LIMITS)) {
+    const v = body[field];
+    if (v === undefined || v === null) continue;
+    if (typeof v !== 'string') return `${field} must be text`;
+    if (v.length > max) return `${field} can be at most ${max} characters`;
+  }
+  if (requireTitle && !String(body.title || '').trim()) return 'A title and a valid deadline are required';
+  if (body.title !== undefined && !String(body.title).trim()) return 'Title cannot be empty';
+  return null;
+};
+
 const log = (user, action, task, details = '') =>
   AuditLog.create({ user: user._id, task: task ? task._id : undefined, action, details });
 
@@ -29,6 +43,8 @@ const log = (user, action, task, details = '') =>
 exports.createTask = async (req, res) => {
   try {
     const { title, subtitle, description, priority, deadline, sharedWith } = req.body;
+    const textProblem = checkText(req.body, { requireTitle: true });
+    if (textProblem) return res.status(400).json({ message: textProblem });
     if (!title || !deadline || isNaN(new Date(deadline))) {
       return res.status(400).json({ message: 'A title and a valid deadline are required' });
     }
@@ -39,7 +55,7 @@ exports.createTask = async (req, res) => {
       return res.status(400).json({ message: 'Deadline must be in the future' });
     }
     const task = await Task.create({
-      user: req.user._id, title, subtitle: subtitle || '', description, priority,
+      user: req.user._id, title: title.trim(), subtitle: subtitle || '', description, priority,
       sharedWith: await cleanShare(req.user, sharedWith),
       deadline: new Date(deadline),
       statusHistory: [{ status: 'pending' }],
@@ -75,6 +91,8 @@ exports.updateTask = async (req, res) => {
     if (task.status !== 'pending') return res.status(400).json({ message: 'Only active tasks can be edited' });
 
     const { title, subtitle, description, priority, deadline, sharedWith } = req.body;
+    const textProblem = checkText(req.body, { requireTitle: false });
+    if (textProblem) return res.status(400).json({ message: textProblem });
     if (sharedWith !== undefined) task.sharedWith = await cleanShare(req.user, sharedWith);
     if (deadline !== undefined) {
       if (task.isOverdue) {
@@ -119,11 +137,21 @@ exports.completeTask = async (req, res) => {
     // Make sure a missed deadline is penalised BEFORE we decide on-time vs late
     await refreshOverdue(user);
 
-    const task = await Task.findOne({ _id: req.params.id, user: user._id });
-    if (!task) return res.status(404).json({ message: 'Task not found' });
-    if (task.status !== 'pending') return res.status(400).json({ message: 'Task is already completed' });
-
+    // "Claim" the task in ONE database step: only the first click wins.
+    // Without this, double-clicking fast could finish the same task twice = double XP.
     const now = new Date();
+    const task = await Task.findOneAndUpdate(
+      { _id: req.params.id, user: user._id, status: 'pending' },
+      { $set: { status: 'completed', completedAt: now } },
+      { new: true }
+    );
+    if (!task) {
+      const exists = await Task.exists({ _id: req.params.id, user: user._id });
+      return exists
+        ? res.status(400).json({ message: 'Task is already completed' })
+        : res.status(404).json({ message: 'Task not found' });
+    }
+
     const late = now.getTime() > task.deadline.getTime();
     const base = XP_BY_PRIORITY[task.priority];
     // Integrity check: created and "finished" within a minute = probably XP farming

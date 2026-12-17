@@ -64,18 +64,25 @@ const loginLimiter = rateLimit({
   keyFn: (req) => `${req.ip}|${String(req.body?.email || '').toLowerCase()}`,
 });
 
-// Sign up: 20 new accounts per hour from the same IP
+// Sign up: 100 new accounts per hour from the same IP.
+// (A whole classroom on one school wifi shares ONE IP, so this must not be tiny.)
 const registerLimiter = rateLimit({
   windowMs: 60 * 60 * 1000,
-  max: 20,
+  max: 100,
   message: 'Too many accounts created from this network.',
 });
 
-// Every other API call: 600 per 15 minutes per IP (normal use never gets close)
+// Every other API call: 900 per 15 minutes PER LOGGED-IN PERSON (normal use is about 60).
+// We count by login token, not by IP, because a classroom on one wifi shares one IP.
+// Requests without a token are counted by IP.
 const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 600,
+  max: 900,
   message: 'Too many requests.',
+  keyFn: (req) => {
+    const auth = String(req.headers.authorization || '');
+    return auth.startsWith('Bearer ') ? `token|${auth.slice(-40)}` : `ip|${req.ip}`;
+  },
 });
 
 // ---------- 3. Clean the request body ----------

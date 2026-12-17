@@ -21,17 +21,6 @@ const USERNAME_RULE = /^[a-zA-Z0-9_.]{3,20}$/;
 const USERNAME_HELP = 'Username: 3 to 20 letters, numbers, dots or underscores.';
 const googleEnabled = () => Boolean(process.env.GOOGLE_CLIENT_ID);
 
-// Make a free username from the person's Google name or Gmail, e.g. "cary.ramos" -> "cary.ramos2"
-const freeUsername = async (seed) => {
-  let base = String(seed || 'user').toLowerCase().replace(/[^a-z0-9_.]/g, '').slice(0, 16);
-  if (base.length < 3) base = `user${base}`;
-  for (let i = 0; i < 50; i += 1) {
-    const candidate = i === 0 ? base : `${base}${i + 1}`;
-    if (!(await User.exists({ username: candidate }))) return candidate;
-  }
-  return `${base}${Date.now().toString().slice(-5)}`;
-};
-
 // GET /api/auth/config -> tells the login page if the Google button should show
 exports.getConfig = (req, res) =>
   res.json({
@@ -72,9 +61,9 @@ exports.register = async (req, res) => {
   }
 };
 
-// POST /api/auth/google  { credential, username?, password? }
-// Log in with Google. If this Gmail has no account yet, we create one.
-// On the Sign up page the person also picks a username and password.
+// POST /api/auth/google  { credential, mode: 'login' | 'signup', username?, password? }
+//   Log in tab : the Google account must already have a DueDiss account
+//   Sign up tab: makes a NEW account with the username + password the person picked
 exports.googleAuth = async (req, res) => {
   try {
     let google;
@@ -84,11 +73,19 @@ exports.googleAuth = async (req, res) => {
       return res.status(401).json({ message: err.message });
     }
 
+    const mode = req.body.mode === 'signup' ? 'signup' : 'login';
     let user = await User.findOne({ $or: [{ googleId: google.googleId }, { email: google.email }] });
 
-    if (user) {
-      // Existing account: link Google to it (first time only) and log in
-      if (!user.googleId) user.googleId = google.googleId;
+    // ---- Log in ----
+    if (mode === 'login') {
+      if (!user) {
+        return res.status(404).json({
+          code: 'NO_ACCOUNT',
+          email: google.email,
+          message: `There is no DueDiss account for ${google.email} yet. Go to Sign up to make one.`,
+        });
+      }
+      if (!user.googleId) user.googleId = google.googleId; // first Google log in on an old account: link it
       user.emailVerified = true;
       if (!user.avatarUrl && google.picture) user.avatarUrl = google.picture;
       await user.save();
@@ -96,33 +93,39 @@ exports.googleAuth = async (req, res) => {
       return res.json({ token: signToken(user._id), user: userSummary(user), created: false });
     }
 
-    // New account
-    const { username, password } = req.body;
-    if (username !== undefined && username !== '') {
-      if (typeof username !== 'string' || !USERNAME_RULE.test(username)) return res.status(400).json({ message: USERNAME_HELP });
-      if (await User.exists({ username })) return res.status(409).json({ message: 'That username is taken. Pick another one.' });
+    // ---- Sign up ----
+    if (user) {
+      return res.status(409).json({
+        code: 'ACCOUNT_EXISTS',
+        email: google.email,
+        message: `${google.email} already has a DueDiss account. Go to Log in and press "Log in with Google".`,
+      });
     }
-    if (password !== undefined && password !== '') {
-      if (typeof password !== 'string' || password.length < 6) {
-        return res.status(400).json({ message: 'Password must be at least 6 characters' });
-      }
+    const { username, password } = req.body;
+    if (typeof username !== 'string' || !username.trim()) {
+      return res.status(400).json({ message: 'Please fill in a username.' });
+    }
+    if (!USERNAME_RULE.test(username.trim())) return res.status(400).json({ message: USERNAME_HELP });
+    if (typeof password !== 'string' || password.length < 6) {
+      return res.status(400).json({ message: 'Please fill in a password with at least 6 characters.' });
+    }
+    if (await User.exists({ username: username.trim() })) {
+      return res.status(409).json({ message: 'That username is taken. Pick another one.' });
     }
 
-    const finalName = username || (await freeUsername(google.email.split('@')[0]));
-    user = new User({
-      username: finalName,
+    user = await User.create({
+      username: username.trim(),
       email: google.email,
+      password,
       googleId: google.googleId,
       emailVerified: true,
       avatarUrl: google.picture,
     });
-    if (password) user.password = password;
-    else user.passwordSet = false;
-    await user.save();
     await AuditLog.create({ user: user._id, action: 'SIGNUP_GOOGLE' });
     res.status(201).json({ token: signToken(user._id), user: userSummary(user), created: true });
   } catch (err) {
-    res.status(500).json({ message: 'Google sign-in failed', error: err.message });
+    console.error('Google sign-in failed:', err);
+    res.status(500).json({ message: 'Google sign-in failed on the server. Try again in a moment.', error: err.message });
   }
 };
 
@@ -131,17 +134,18 @@ exports.login = async (req, res) => {
   try {
     const { email, password } = req.body;
     if (typeof email !== 'string' || typeof password !== 'string' || !email || !password) {
-      return res.status(400).json({ message: 'email and password are required' });
+      return res.status(400).json({ message: 'Please fill in your email and password.' });
     }
 
     const user = await User.findOne({ email: email.toLowerCase().trim() }).select('+password');
     if (user && user.passwordSet === false) {
       return res.status(401).json({
-        message: 'This account uses Google. Press "Continue with Google", or set a password in Settings.',
+        message: 'This account was made with Google. Press "Log in with Google" above.',
       });
     }
     if (!user || !(await user.matchPassword(password))) {
-      return res.status(401).json({ message: 'Invalid email or password' });
+      // Same message whether the email exists or not, so nobody can test which emails have accounts
+      return res.status(401).json({ message: 'Wrong email or password. No account yet? Go to Sign up.' });
     }
     res.json({ token: signToken(user._id), user: userSummary(user) });
   } catch (err) {

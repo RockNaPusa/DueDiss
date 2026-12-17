@@ -3,8 +3,8 @@ const c = require('../controllers/authController');
 const protect = require('../middleware/authMiddleware');
 const { loginLimiter, registerLimiter, rateLimit } = require('../middleware/security');
 
-// Google sign-in: 20 tries per 15 minutes per IP
-const googleLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 20, message: 'Too many Google sign-in attempts.' });
+// Google sign-in: 200 tries per 15 minutes per IP (a whole class may sign in from one wifi)
+const googleLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 200, message: 'Too many Google sign-in attempts.' });
 // Password change: 10 tries per 15 minutes per account
 const passwordLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
