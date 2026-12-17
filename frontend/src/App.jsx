@@ -1,40 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import {
-  Sun,
-  Moon,
-  RefreshCw,
-  Cat,
-  Plus,
-  Check,
-  Pencil,
-  Trash2,
-  Clock,
-  AlertTriangle,
-  Trophy,
-  ArrowUpDown,
-  Zap,
-  X,
-  Sparkles,
-  Award,
-  Lock,
-  ShieldAlert,
-  LogOut,
-  LayoutDashboard,
-  CalendarDays,
-  Users,
-  Skull,
-  Camera,
-  ChevronDown,
-  ChevronLeft,
-  ChevronRight,
-  UserPlus,
-  UserMinus,
-  WandSparkles,
-  Flame,
-  PanelLeftClose,
-  PanelLeftOpen,
-  Menu,
-} from 'lucide-react';
 import { apiClient, TOKEN_KEY } from './api';
 import AuthScreen from './AuthScreen';
 import flashbangCat from './assets/flashbang-cat.jpg';
@@ -281,7 +245,7 @@ function TaskCard({ task, onOpenDetail, onToggleComplete }) {
         }}
         aria-label={task.status === 'completed' ? 'Completed task' : 'Complete task'}
       >
-        {task.status === 'completed' && <Check size={14} strokeWidth={3} />}
+        {task.status === 'completed' && <span className="check-mark">✓</span>}
       </button>
 
       <div className="task-main-col">
@@ -292,7 +256,6 @@ function TaskCard({ task, onOpenDetail, onToggleComplete }) {
 
           {isLate && (
             <span className="late-tag">
-              <AlertTriangle size={11} />
               LATE
             </span>
           )}
@@ -303,15 +266,13 @@ function TaskCard({ task, onOpenDetail, onToggleComplete }) {
 
           {task.farmFlagged && (
             <span className="farmed-tag" title="Completed under 60 seconds: 0 XP">
-              <ShieldAlert size={11} />
               FARMED
             </span>
           )}
 
           {task.sharedWith.length > 0 && (
             <span className="shared-tag" title="Shared with friends">
-              <Users size={11} />
-              {task.sharedWith.length}
+              Shared · {task.sharedWith.length}
             </span>
           )}
         </div>
@@ -319,7 +280,6 @@ function TaskCard({ task, onOpenDetail, onToggleComplete }) {
         {task.subtitle && <p className="task-subtitle-line">{task.subtitle}</p>}
 
         <div className="task-time-line">
-          <Clock size={13} />
           <span>{formatDateTime(task.deadline)}</span>
           {isLate && <span className="half-xp-tag">· Half XP penalty</span>}
         </div>
@@ -409,7 +369,6 @@ function TaskDetailModal({ task, onClose, onSaveEdit, onDeleteTask }) {
             <PriorityPill priority={task.priority} />
             {isLate && (
               <span className="late-tag">
-                <AlertTriangle size={11} />
                 LATE
               </span>
             )}
@@ -424,7 +383,7 @@ function TaskDetailModal({ task, onClose, onSaveEdit, onDeleteTask }) {
             onClick={onClose}
             aria-label="Close task modal"
           >
-            <X size={18} />
+            <span aria-hidden="true">×</span>
           </button>
         </div>
 
@@ -456,7 +415,6 @@ function TaskDetailModal({ task, onClose, onSaveEdit, onDeleteTask }) {
 
               <div className="detail-meta-strip">
                 <span className="detail-deadline-chip">
-                  <Clock size={13} />
                   {formatDateTime(task.deadline)}
                 </span>
                 <span className="xp-reward-tag">+{xpAmount} XP</span>
@@ -471,7 +429,6 @@ function TaskDetailModal({ task, onClose, onSaveEdit, onDeleteTask }) {
                     className="btn-detail-edit"
                     onClick={() => setIsEditing(true)}
                   >
-                    <Pencil size={14} />
                     <span>Edit Task</span>
                   </button>
                 )}
@@ -480,7 +437,6 @@ function TaskDetailModal({ task, onClose, onSaveEdit, onDeleteTask }) {
                   className="btn-detail-delete"
                   onClick={() => onDeleteTask(task.id)}
                 >
-                  <Trash2 size={14} />
                   <span>Delete</span>
                 </button>
               </div>
@@ -650,7 +606,7 @@ function AddTaskModal({ isOpen, onClose, onSubmitTask, friends }) {
             onClick={onClose}
             aria-label="Close modal"
           >
-            <X size={18} />
+            <span aria-hidden="true">×</span>
           </button>
         </div>
 
@@ -738,7 +694,6 @@ function AddTaskModal({ isOpen, onClose, onSubmitTask, friends }) {
               Cancel
             </button>
             <button type="submit" className="btn-neon-confirm">
-              <Plus size={16} strokeWidth={2.6} />
               <span>Add Task</span>
             </button>
           </div>
@@ -762,7 +717,6 @@ function CheatWarningModal({ warning, onDismiss }) {
       <div className="modal-box cheat-modal-box" onClick={(e) => e.stopPropagation()}>
         <div className="modal-top">
           <span className="cheat-badge">
-            <ShieldAlert size={16} />
             AI Integrity Check
           </span>
           <button
@@ -771,7 +725,7 @@ function CheatWarningModal({ warning, onDismiss }) {
             onClick={onDismiss}
             aria-label="Close warning"
           >
-            <X size={18} />
+            <span aria-hidden="true">×</span>
           </button>
         </div>
 
@@ -809,7 +763,6 @@ function VictoryMemePanel({ victoryState, completedCount }) {
     <div className="victory-section">
       <div className="victory-top">
         <span className="victory-heading">
-          <Trophy size={13} />
           Victory Meme
         </span>
         <span className="victory-count">{completedCount} completed</span>
@@ -830,7 +783,6 @@ function VictoryMemePanel({ victoryState, completedCount }) {
               />
             ))}
             <div className="victory-headline">
-              <Sparkles size={15} />
               <span>+{victoryState.xpEarned} XP — Task Cleared!</span>
             </div>
             <p className="victory-caption">
@@ -907,7 +859,7 @@ function Avatar({ url, name, size = 36 }) {
   );
 }
 
-function ProfileMenu({ user, avatarUrl, level, onChangeAvatar, onLogout }) {
+function ProfileMenu({ user, avatarUrl, level, onChangeAvatar, onOpenSettings, onLogout }) {
   const [open, setOpen] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState('');
@@ -955,7 +907,6 @@ function ProfileMenu({ user, avatarUrl, level, onChangeAvatar, onLogout }) {
         aria-expanded={open}
       >
         <Avatar url={avatarUrl} name={name} size={32} />
-        <ChevronDown size={14} />
       </button>
 
       {open && (
@@ -969,9 +920,7 @@ function ProfileMenu({ user, avatarUrl, level, onChangeAvatar, onLogout }) {
               disabled={uploading}
             >
               <Avatar url={avatarUrl} name={name} size={56} />
-              <span className="avatar-edit-overlay">
-                <Camera size={16} />
-              </span>
+              <span className="avatar-edit-overlay">Edit</span>
             </button>
             <div className="profile-dropdown-id">
               <strong>{name}</strong>
@@ -988,11 +937,19 @@ function ProfileMenu({ user, avatarUrl, level, onChangeAvatar, onLogout }) {
             onClick={() => fileRef.current?.click()}
             disabled={uploading}
           >
-            <Camera size={15} />
             {uploading ? 'Uploading...' : 'Change profile picture'}
           </button>
+          <button
+            type="button"
+            className="profile-item"
+            onClick={() => {
+              setOpen(false);
+              onOpenSettings();
+            }}
+          >
+            Settings
+          </button>
           <button type="button" className="profile-item is-danger" onClick={onLogout}>
-            <LogOut size={15} />
             Log out
           </button>
 
@@ -1004,12 +961,13 @@ function ProfileMenu({ user, avatarUrl, level, onChangeAvatar, onLogout }) {
 }
 
 const SIDEBAR_ITEMS = [
-  { id: 'Dashboard', icon: LayoutDashboard },
-  { id: 'Calendar', icon: CalendarDays },
-  { id: 'Friends', icon: Users },
-  { id: 'Hall of Fame', icon: Trophy },
-  { id: 'Hall of Shame', icon: Skull },
-  { id: 'Badges & Stats', icon: Award },
+  { id: 'Dashboard', abbr: 'Da' },
+  { id: 'Calendar', abbr: 'Ca' },
+  { id: 'Friends', abbr: 'Fr' },
+  { id: 'Leaderboard', abbr: 'Lb' },
+  { id: 'Hall of Fame', abbr: 'HF' },
+  { id: 'Hall of Shame', abbr: 'HS' },
+  { id: 'Badges & Stats', abbr: 'Bs' },
 ];
 
 function Sidebar({
@@ -1032,12 +990,11 @@ function Sidebar({
       aria-label="Main navigation"
     >
       <button type="button" className="drawer-close" onClick={onCloseDrawer}>
-        Menu
-        <X size={16} />
+        Close menu
       </button>
 
       <nav className="side-nav-list">
-        {SIDEBAR_ITEMS.map(({ id, icon: Icon }) => (
+        {SIDEBAR_ITEMS.map(({ id, abbr }) => (
           <button
             key={id}
             type="button"
@@ -1048,7 +1005,7 @@ function Sidebar({
             title={collapsed ? id : undefined}
             aria-label={id}
           >
-            <Icon size={17} />
+            <span className="side-nav-abbr" aria-hidden="true">{abbr}</span>
             <span className="side-nav-label">{id}</span>
             {counts[id] > 0 && <span className="side-nav-count">{counts[id]}</span>}
           </button>
@@ -1075,10 +1032,10 @@ function Sidebar({
         </div>
         <div className="side-streaks">
           <span>
-            <Flame size={13} /> {winStreak} win
+            {winStreak} win
           </span>
           <span className="is-hot">
-            <Skull size={13} /> {loseStreak} lose
+            {loseStreak} lose
           </span>
         </div>
       </div>
@@ -1093,10 +1050,24 @@ const PLAN_STORAGE_KEY = 'duediss-ai-plan';
 function readSavedPlan() {
   try {
     const saved = JSON.parse(localStorage.getItem(PLAN_STORAGE_KEY) || 'null');
-    return saved && Array.isArray(saved.sessions) ? saved : { sessions: [], source: '' };
+    return saved && Array.isArray(saved.sessions) ? saved : { sessions: [], source: '', suggestions: [] };
   } catch {
-    return { sessions: [], source: '' };
+    return { sessions: [], source: '', suggestions: [] };
   }
+}
+
+// Plain words for who made the plan
+function planSourceText(plan) {
+  if (plan.source === 'local') {
+    return plan.reason === 'no-keys'
+      ? 'Made by the offline planner (no AI key on the server)'
+      : 'Made by the offline planner (AI was busy, so we used the backup)';
+  }
+  const who = plan.label || plan.source;
+  const bits = [`Made by ${who}`];
+  if (plan.cached) bits.push('nothing changed, so we kept your last plan');
+  if (plan.repaired) bits.push(`${plan.repaired} fixed by the offline planner`);
+  return bits.join(' · ');
 }
 
 function CalendarView({ tasks, onOpenTask }) {
@@ -1152,7 +1123,16 @@ function CalendarView({ tasks, onOpenTask }) {
     setPlanError('');
     try {
       const { data } = await apiClient.post('/ai/plan', { tzOffset: new Date().getTimezoneOffset() });
-      const next = { sessions: data.sessions || [], source: data.source || '' };
+      const next = {
+        sessions: data.sessions || [],
+        source: data.source || '',
+        label: data.label || '',
+        reason: data.reason || '',
+        cached: Boolean(data.cached),
+        repaired: data.repaired || 0,
+        suggestions: Array.isArray(data.suggestions) ? data.suggestions : [],
+        at: new Date().toISOString(),
+      };
       setPlan(next);
       try {
         localStorage.setItem(PLAN_STORAGE_KEY, JSON.stringify(next));
@@ -1166,7 +1146,10 @@ function CalendarView({ tasks, onOpenTask }) {
       }
       if (data.source === 'none') setPlanError('No pending tasks to plan. Add some first.');
     } catch (err) {
-      setPlanError(err?.response?.data?.message || 'The AI organizer could not be reached.');
+      setPlanError(
+        err?.response?.data?.message ||
+          'Could not reach the server. Your last plan is still shown. Try again in a moment.'
+      );
     } finally {
       setPlanning(false);
     }
@@ -1195,29 +1178,43 @@ function CalendarView({ tasks, onOpenTask }) {
           <p className="panel-subtitle">Deadlines, plus work sessions planned by the AI organizer.</p>
         </div>
         <button type="button" className="btn-ai-plan" onClick={handlePlan} disabled={planning}>
-          <WandSparkles size={15} />
-          {planning ? 'Planning...' : sessions.length ? 'Re-plan with AI' : 'Plan my week with AI'}
+          {planning ? 'Planning...' : sessions.length ? 'Re-plan my week' : 'Plan my week'}
         </button>
       </div>
 
-      {(planError || plan.source) && (
-        <div className="calendar-ai-note">
-          {planError ||
-            (plan.source === 'gemini'
-              ? `Gemini planned ${sessions.length} work session${sessions.length === 1 ? '' : 's'}.`
-              : `Offline planner scheduled ${sessions.length} session${sessions.length === 1 ? '' : 's'} (Gemini unavailable).`)}
+      {planError && <div className="calendar-ai-note is-bad">{planError}</div>}
+      {!planError && plan.source && plan.source !== 'none' && (
+        <div className={`calendar-plan-box ${plan.source === 'local' ? 'is-offline' : ''}`}>
+          <div className="calendar-plan-head">
+            <strong>
+              {sessions.length} work session{sessions.length === 1 ? '' : 's'} planned
+            </strong>
+            <span className="calendar-plan-source">{planSourceText(plan)}</span>
+          </div>
+          {plan.suggestions?.length > 0 && (
+            <ul className="calendar-tips">
+              {plan.suggestions.map((tip, i) => (
+                <li key={i}>{tip}</li>
+              ))}
+            </ul>
+          )}
+          {plan.source === 'local' && (
+            <p className="calendar-plan-rules">
+              Offline rules: overdue first · High = 2 sessions starting 2 days early · Medium = 1 hour, 1 day early · Low = 30 min on the due day · max 4 a day.
+            </p>
+          )}
         </div>
       )}
 
       <div className="calendar-toolbar">
         <button type="button" className="card-icon-btn" onClick={() => moveMonth(-1)} aria-label="Previous month">
-          <ChevronLeft size={18} />
+          ‹
         </button>
         <strong className="calendar-month">
           {cursor.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}
         </strong>
         <button type="button" className="card-icon-btn" onClick={() => moveMonth(1)} aria-label="Next month">
-          <ChevronRight size={18} />
+          ›
         </button>
         <button
           type="button"
@@ -1245,7 +1242,7 @@ function CalendarView({ tasks, onOpenTask }) {
           const due = dueByDay[c.key] || [];
           const planned = sessionsByDay[c.key] || [];
           const items = [
-            ...planned.map((s) => ({ kind: 'plan', id: `p-${s.taskId}-${s.start}`, label: `${s.start} ${s.title}` })),
+            ...planned.map((s) => ({ kind: 'plan', id: `p-${s.taskId}-${s.date}-${s.start}`, label: `${s.start} ${s.title}` })),
             ...due.map((t) => ({ kind: 'due', id: `d-${t.id}`, label: t.title, cls: statusOf(t) })),
           ];
           return (
@@ -1279,14 +1276,14 @@ function CalendarView({ tasks, onOpenTask }) {
           const task = taskById.get(String(s.taskId));
           return (
             <button
-              key={`${s.taskId}-${s.start}`}
+              key={`${s.taskId}-${s.date}-${s.start}`}
               type="button"
               className="agenda-row is-plan"
               onClick={() => task && onOpenTask(task)}
             >
               <span className="agenda-time">{s.start}</span>
               <span className="agenda-main">
-                <strong>Work on: {s.title}</strong>
+                <strong>Work on: {s.title}{s.part ? ` (part ${s.part})` : ''}</strong>
                 <span>{s.minutes} min{s.tip ? ` · ${s.tip}` : ''}</span>
               </span>
             </button>
@@ -1310,22 +1307,46 @@ function CalendarView({ tasks, onOpenTask }) {
   );
 }
 
-function FriendsView({ friends, sharedTasks, myTasks, onAddFriend, onRemoveFriend }) {
-  const [query, setQuery] = useState('');
+function FriendsView({
+  friends,
+  incoming,
+  outgoing,
+  sharedTasks,
+  myTasks,
+  mySharingOn,
+  onSendRequest,
+  onAccept,
+  onDecline,
+  onRemoveFriend,
+  onOpenSettings,
+}) {
+  const [email, setEmail] = useState('');
   const [message, setMessage] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [confirmRemove, setConfirmRemove] = useState(null);
 
   const handleAdd = async (e) => {
     e.preventDefault();
-    if (!query.trim()) return;
+    const clean = email.trim();
+    if (!clean) return;
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean)) {
+      setMessage({ ok: false, text: "That doesn't look like a Gmail address." });
+      return;
+    }
     setBusy(true);
     setMessage(null);
     try {
-      const friend = await onAddFriend(query.trim());
-      setMessage({ ok: true, text: `${friend.username} added. You can now share tasks with each other.` });
-      setQuery('');
+      const result = await onSendRequest(clean);
+      setMessage({
+        ok: true,
+        text:
+          result.status === 'friends'
+            ? `${result.friend.username} had already asked you, so you are now friends.`
+            : `Request sent to ${result.friend.username}. They have to accept it first.`,
+      });
+      setEmail('');
     } catch (err) {
-      setMessage({ ok: false, text: err?.response?.data?.message || 'Could not add friend.' });
+      setMessage({ ok: false, text: err?.response?.data?.message || 'Could not send the request.' });
     } finally {
       setBusy(false);
     }
@@ -1337,28 +1358,62 @@ function FriendsView({ friends, sharedTasks, myTasks, onAddFriend, onRemoveFrien
     <section className="panel-surface">
       <h2 className="panel-title">Friends</h2>
       <p className="panel-subtitle">
-        Share tasks so your friends can see your deadlines and keep you accountable. You are sharing{' '}
+        Add a friend with their Gmail. Once they accept, you can add each other to tasks. You are sharing{' '}
         {sharingCount} task{sharingCount === 1 ? '' : 's'}.
       </p>
 
+      {!mySharingOn && (
+        <div className="friend-notice">
+          Task sharing is off for you, so friends cannot add you to their tasks.{' '}
+          <button type="button" className="link-btn" onClick={onOpenSettings}>
+            Change in Settings
+          </button>
+        </div>
+      )}
+
       <form className="friend-add-row" onSubmit={handleAdd}>
         <input
-          type="text"
+          type="email"
           className="text-control"
-          placeholder="Friend's username or email"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          placeholder="friend@gmail.com"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          autoComplete="off"
         />
         <button type="submit" className="btn-neon-confirm" disabled={busy}>
-          <UserPlus size={15} />
-          <span>{busy ? 'Adding...' : 'Add friend'}</span>
+          {busy ? 'Sending...' : 'Send request'}
         </button>
       </form>
       {message && <p className={`friend-msg ${message.ok ? 'is-ok' : 'is-bad'}`}>{message.text}</p>}
 
+      {incoming.length > 0 && (
+        <>
+          <h3 className="badges-subheading">Requests for you ({incoming.length})</h3>
+          <ul className="friend-list">
+            {incoming.map((f) => (
+              <li key={f.id} className="friend-row is-request">
+                <Avatar url={f.avatarUrl} name={f.username} size={36} />
+                <div className="friend-info">
+                  <strong>{f.username}</strong>
+                  <span>LVL {f.level} · wants to be friends</span>
+                </div>
+                <div className="friend-actions">
+                  <button type="button" className="btn-small is-yes" onClick={() => onAccept(f.id)}>
+                    Accept
+                  </button>
+                  <button type="button" className="btn-small" onClick={() => onDecline(f.id)}>
+                    Decline
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+
       <h3 className="badges-subheading">Your friends ({friends.length})</h3>
       {friends.length === 0 ? (
-        <div className="empty-box">No friends yet. Add one by username.</div>
+        <div className="empty-box">No friends yet. Send a request to their Gmail.</div>
       ) : (
         <ul className="friend-list">
           {friends.map((f) => (
@@ -1368,24 +1423,51 @@ function FriendsView({ friends, sharedTasks, myTasks, onAddFriend, onRemoveFrien
                 <strong>{f.username}</strong>
                 <span>
                   LVL {f.level} · {f.winStreak} win streak
+                  {f.allowTaskSharing ? '' : ' · not taking shared tasks'}
                 </span>
               </div>
-              <button
-                type="button"
-                className="card-icon-btn"
-                title={`Remove ${f.username}`}
-                onClick={() => onRemoveFriend(f.id)}
-              >
-                <UserMinus size={16} />
-              </button>
+              {confirmRemove === f.id ? (
+                <div className="friend-actions">
+                  <button type="button" className="btn-small is-no" onClick={() => onRemoveFriend(f.id)}>
+                    Yes, remove
+                  </button>
+                  <button type="button" className="btn-small" onClick={() => setConfirmRemove(null)}>
+                    Keep
+                  </button>
+                </div>
+              ) : (
+                <button type="button" className="btn-small" onClick={() => setConfirmRemove(f.id)}>
+                  Remove
+                </button>
+              )}
             </li>
           ))}
         </ul>
       )}
 
+      {outgoing.length > 0 && (
+        <>
+          <h3 className="badges-subheading">Waiting for them ({outgoing.length})</h3>
+          <ul className="friend-list">
+            {outgoing.map((f) => (
+              <li key={f.id} className="friend-row is-pending">
+                <Avatar url={f.avatarUrl} name={f.username} size={32} />
+                <div className="friend-info">
+                  <strong>{f.username}</strong>
+                  <span>Request sent</span>
+                </div>
+                <button type="button" className="btn-small" onClick={() => onDecline(f.id)}>
+                  Cancel
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+
       <h3 className="badges-subheading">Shared with you ({sharedTasks.length})</h3>
       {sharedTasks.length === 0 ? (
-        <div className="empty-box">When a friend shares a task with you, it shows up here.</div>
+        <div className="empty-box">When a friend adds you to a task, it shows up here.</div>
       ) : (
         <ul className="cards-stack">
           {sharedTasks.map((t) => {
@@ -1397,7 +1479,6 @@ function FriendsView({ friends, sharedTasks, myTasks, onAddFriend, onRemoveFrien
                   <span className="shared-owner">{t.owner?.username || 'Friend'}</span>
                   <h3 className={`task-name ${t.status === 'completed' ? 'is-struck' : ''}`}>{t.title}</h3>
                   <div className="task-time-line">
-                    <Clock size={13} />
                     <span>{formatDateTime(t.deadline)}</span>
                   </div>
                 </div>
@@ -1416,6 +1497,7 @@ function FriendsView({ friends, sharedTasks, myTasks, onAddFriend, onRemoveFrien
   );
 }
 
+// Only accepted friends with "Allow task sharing" ON can be picked
 function ShareWithPicker({ friends, value, onChange }) {
   if (!friends || friends.length === 0) {
     return <p className="share-hint">Add friends in the Friends tab to share tasks with them.</p>;
@@ -1424,18 +1506,23 @@ function ShareWithPicker({ friends, value, onChange }) {
   return (
     <div className="share-picker">
       {friends.map((f) => {
-        const on = value.includes(String(f.id));
+        const id = String(f.id);
+        const on = value.includes(id);
+        const blocked = f.allowTaskSharing === false;
         return (
           <button
             key={f.id}
             type="button"
-            className={`share-chip ${on ? 'is-on' : ''}`}
-            onClick={() => toggle(String(f.id))}
+            className={`share-chip ${on ? 'is-on' : ''} ${blocked ? 'is-blocked' : ''}`}
+            onClick={() => !blocked && toggle(id)}
             aria-pressed={on}
+            disabled={blocked && !on}
+            title={blocked ? `${f.username} turned off task sharing` : undefined}
           >
             <Avatar url={f.avatarUrl} name={f.username} size={20} />
             {f.username}
-            {on && <Check size={13} strokeWidth={3} />}
+            {blocked && <span className="share-chip-note">sharing off</span>}
+            {on && <span className="check-mark">✓</span>}
           </button>
         );
       })}
@@ -1443,9 +1530,332 @@ function ShareWithPicker({ friends, value, onChange }) {
   );
 }
 
+const LEADERBOARD_SORTS = [
+  { id: 'xp', label: 'XP' },
+  { id: 'streak', label: 'Win streak' },
+  { id: 'ontime', label: 'On time' },
+  { id: 'badges', label: 'Badges' },
+];
+
+const VISIBILITY_TEXT = {
+  public: 'Everyone can see you here.',
+  friends: 'Only your friends can see you here.',
+  private: 'You are hidden. Only you can see your own row.',
+};
+
+function LeaderboardView({ onOpenSettings }) {
+  const [scope, setScope] = useState('global');
+  const [sort, setSort] = useState('xp');
+  const [data, setData] = useState(null);
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let alive = true;
+    apiClient
+      .get('/leaderboard', { params: { scope, sort } })
+      .then(({ data: d }) => {
+        if (!alive) return;
+        setData(d);
+        setError('');
+      })
+      .catch((err) => alive && setError(err?.response?.data?.message || 'Could not load the leaderboard.'))
+      .finally(() => alive && setLoading(false));
+    return () => {
+      alive = false;
+    };
+  }, [scope, sort]);
+
+  const valueOf = (r) =>
+    sort === 'streak' ? r.winStreak : sort === 'ontime' ? r.tasksOnTime : sort === 'badges' ? r.badgeCount : r.xp;
+  const unit = sort === 'streak' ? 'wins' : sort === 'ontime' ? 'on time' : sort === 'badges' ? 'badges' : 'XP';
+  const entries = data?.entries || [];
+  const meOutside = data?.me && !entries.some((r) => r.isMe);
+
+  return (
+    <section className="panel-surface">
+      <h2 className="panel-title">Leaderboard</h2>
+      <p className="panel-subtitle">
+        {VISIBILITY_TEXT[data?.myVisibility || 'public']}{' '}
+        <button type="button" className="link-btn" onClick={onOpenSettings}>
+          Change who sees you
+        </button>
+      </p>
+
+      <div className="board-controls">
+        <div className="segmented" role="tablist" aria-label="Who to compare with">
+          {[
+            { id: 'global', label: 'Everyone' },
+            { id: 'friends', label: 'Friends' },
+          ].map((o) => (
+            <button
+              key={o.id}
+              type="button"
+              role="tab"
+              aria-selected={scope === o.id}
+              className={scope === o.id ? 'is-active' : ''}
+              onClick={() => {
+                if (o.id === scope) return;
+                setLoading(true);
+                setScope(o.id);
+              }}
+            >
+              {o.label}
+            </button>
+          ))}
+        </div>
+
+        <label className="sort-box">
+          <select
+            className="sort-dropdown"
+            value={sort}
+            onChange={(e) => {
+              setLoading(true);
+              setSort(e.target.value);
+            }}
+            aria-label="Sort leaderboard"
+          >
+            {LEADERBOARD_SORTS.map((o) => (
+              <option key={o.id} value={o.id}>
+                Sort: {o.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+
+      {error && <div className="api-status-banner">{error}</div>}
+      {loading && !data ? (
+        <div className="empty-box">Loading leaderboard...</div>
+      ) : entries.length === 0 ? (
+        <div className="empty-box">Nobody here yet.</div>
+      ) : (
+        <ol className={`board-list ${loading ? 'is-loading' : ''}`}>
+          {entries.map((r) => (
+            <li key={r.id} className={`board-row ${r.isMe ? 'is-me' : ''} ${r.rank <= 3 ? `is-top is-top-${r.rank}` : ''}`}>
+              <span className="board-rank">{r.rank}</span>
+              <Avatar url={r.avatarUrl} name={r.username} size={34} />
+              <span className="board-name">
+                <strong>
+                  {r.username}
+                  {r.isMe && <em className="board-you">you</em>}
+                  {r.isFriend && !r.isMe && <em className="board-friend">friend</em>}
+                </strong>
+                <span>LVL {r.level}</span>
+              </span>
+              <span className="board-value">
+                {valueOf(r)} <small>{unit}</small>
+              </span>
+            </li>
+          ))}
+        </ol>
+      )}
+
+      {meOutside && (
+        <p className="board-me-note">
+          Your rank: <strong>#{data.me.rank}</strong> of {data.total} ({valueOf(data.me)} {unit})
+        </p>
+      )}
+    </section>
+  );
+}
+
+function ToggleRow({ title, text, checked, onChange, disabled }) {
+  return (
+    <label className={`setting-row ${disabled ? 'is-disabled' : ''}`}>
+      <span className="setting-text">
+        <strong>{title}</strong>
+        <span>{text}</span>
+      </span>
+      <input
+        type="checkbox"
+        className="setting-switch"
+        checked={checked}
+        disabled={disabled}
+        onChange={(e) => onChange(e.target.checked)}
+      />
+    </label>
+  );
+}
+
+function SettingsView({ me, onUserUpdated }) {
+  const settings = me?.settings || { leaderboardVisibility: 'public', searchableByEmail: true, allowTaskSharing: true };
+  const [saving, setSaving] = useState('');
+  const [note, setNote] = useState(null);
+  const [username, setUsername] = useState(me?.username || '');
+  const [currentPw, setCurrentPw] = useState('');
+  const [newPw, setNewPw] = useState('');
+
+  const flash = (ok, text) => {
+    setNote({ ok, text });
+    setTimeout(() => setNote(null), 3500);
+  };
+
+  const saveSetting = async (patch, label) => {
+    setSaving(label);
+    try {
+      const { data } = await apiClient.put('/auth/settings', patch);
+      onUserUpdated(data.user);
+      flash(true, 'Saved.');
+    } catch (err) {
+      flash(false, err?.response?.data?.message || 'Could not save.');
+    } finally {
+      setSaving('');
+    }
+  };
+
+  const saveUsername = async (e) => {
+    e.preventDefault();
+    if (!username.trim() || username.trim() === me?.username) return;
+    setSaving('username');
+    try {
+      const { data } = await apiClient.put('/auth/profile', { username: username.trim() });
+      onUserUpdated(data.user);
+      flash(true, 'Username changed.');
+    } catch (err) {
+      flash(false, err?.response?.data?.message || 'Could not change username.');
+    } finally {
+      setSaving('');
+    }
+  };
+
+  const savePassword = async (e) => {
+    e.preventDefault();
+    setSaving('password');
+    try {
+      const { data } = await apiClient.put('/auth/password', { currentPassword: currentPw, newPassword: newPw });
+      onUserUpdated(data.user);
+      setCurrentPw('');
+      setNewPw('');
+      flash(true, 'Password saved.');
+    } catch (err) {
+      setCurrentPw('');
+      flash(false, err?.response?.data?.message || 'Could not change password.');
+    } finally {
+      setSaving('');
+    }
+  };
+
+  return (
+    <section className="panel-surface settings-panel">
+      <h2 className="panel-title">Settings</h2>
+      <p className="panel-subtitle">Light and dark mode stay on the top bar.</p>
+      {note && <div className={`settings-note ${note.ok ? 'is-ok' : 'is-bad'}`}>{note.text}</div>}
+
+      <h3 className="badges-subheading">Privacy</h3>
+      <div className="setting-row is-stacked">
+        <span className="setting-text">
+          <strong>Who can see me on the leaderboard</strong>
+          <span>{VISIBILITY_TEXT[settings.leaderboardVisibility]}</span>
+        </span>
+        <div className="segmented" role="radiogroup" aria-label="Leaderboard visibility">
+          {[
+            { id: 'public', label: 'Public' },
+            { id: 'friends', label: 'Friends' },
+            { id: 'private', label: 'Private' },
+          ].map((o) => (
+            <button
+              key={o.id}
+              type="button"
+              role="radio"
+              aria-checked={settings.leaderboardVisibility === o.id}
+              className={settings.leaderboardVisibility === o.id ? 'is-active' : ''}
+              disabled={saving === 'visibility'}
+              onClick={() => saveSetting({ leaderboardVisibility: o.id }, 'visibility')}
+            >
+              {o.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <ToggleRow
+        title="Let people find me by Gmail"
+        text="When off, nobody can send you a friend request with your Gmail."
+        checked={settings.searchableByEmail}
+        disabled={saving === 'search'}
+        onChange={(v) => saveSetting({ searchableByEmail: v }, 'search')}
+      />
+      <ToggleRow
+        title="Allow task sharing"
+        text="When off, friends cannot add you to their tasks, and you are removed from tasks already shared with you."
+        checked={settings.allowTaskSharing}
+        disabled={saving === 'share'}
+        onChange={(v) => saveSetting({ allowTaskSharing: v }, 'share')}
+      />
+
+      <h3 className="badges-subheading">Account</h3>
+      <div className="setting-row is-stacked">
+        <span className="setting-text">
+          <strong>Gmail</strong>
+          <span>
+            {me?.email}
+            {me?.googleLinked ? ' · linked to Google' : ''}
+          </span>
+        </span>
+      </div>
+
+      <form className="setting-row is-stacked" onSubmit={saveUsername}>
+        <span className="setting-text">
+          <strong>Username</strong>
+          <span>3 to 20 letters, numbers, dots or underscores.</span>
+        </span>
+        <div className="setting-inline">
+          <input
+            className="text-control"
+            value={username}
+            maxLength={20}
+            onChange={(e) => setUsername(e.target.value)}
+            autoComplete="username"
+          />
+          <button type="submit" className="btn-neon-confirm" disabled={saving === 'username' || username.trim() === me?.username}>
+            Save
+          </button>
+        </div>
+      </form>
+
+      <form className="setting-row is-stacked" onSubmit={savePassword}>
+        <span className="setting-text">
+          <strong>{me?.hasPassword === false ? 'Set a password' : 'Change password'}</strong>
+          <span>
+            {me?.hasPassword === false
+              ? 'You signed up with Google. Add a password to also log in with your Gmail and password.'
+              : 'At least 6 characters.'}
+          </span>
+        </span>
+        <div className="setting-inline">
+          {me?.hasPassword !== false && (
+            <input
+              type="password"
+              className="text-control"
+              placeholder="Current password"
+              value={currentPw}
+              onChange={(e) => setCurrentPw(e.target.value)}
+              autoComplete="current-password"
+            />
+          )}
+          <input
+            type="password"
+            className="text-control"
+            placeholder="New password"
+            value={newPw}
+            minLength={6}
+            onChange={(e) => setNewPw(e.target.value)}
+            autoComplete="new-password"
+          />
+          <button type="submit" className="btn-neon-confirm" disabled={saving === 'password' || newPw.length < 6}>
+            Save
+          </button>
+        </div>
+      </form>
+    </section>
+  );
+}
+
 function Dashboard({ currentUser, onLogout }) {
   const [theme, setTheme] = useState(() => localStorage.getItem('duediss-theme') || 'dark');
   const [avatarUrl, setAvatarUrl] = useState('');
+  const [me, setMe] = useState(currentUser); // username, email, settings (kept fresh after Settings changes)
   const [showFlashbang, setShowFlashbang] = useState(false);
   const [activeTab, setActiveTab] = useState('Dashboard');
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
@@ -1497,6 +1907,8 @@ function Dashboard({ currentUser, onLogout }) {
 
   const [tasks, setTasks] = useState([]);
   const [friends, setFriends] = useState([]);
+  const [incomingRequests, setIncomingRequests] = useState([]);
+  const [outgoingRequests, setOutgoingRequests] = useState([]);
   const [sharedTasks, setSharedTasks] = useState([]);
   const [isLoadingTasks, setIsLoadingTasks] = useState(true);
   const [backendNotice, setBackendNotice] = useState('');
@@ -1534,6 +1946,7 @@ function Dashboard({ currentUser, onLogout }) {
 
   const applyUserSummary = (u) => {
     if (!u) return;
+    setMe((prev) => ({ ...(prev || {}), ...u }));
     if (u.theme === 'dark' || u.theme === 'light') {
       setTheme(u.theme);
     }
@@ -1574,16 +1987,27 @@ function Dashboard({ currentUser, onLogout }) {
         apiClient.get('/tasks/shared'),
       ]);
       setFriends(Array.isArray(f?.friends) ? f.friends : []);
+      setIncomingRequests(Array.isArray(f?.incoming) ? f.incoming : []);
+      setOutgoingRequests(Array.isArray(f?.outgoing) ? f.outgoing : []);
       setSharedTasks(Array.isArray(sh?.tasks) ? sh.tasks.map(normalizeTask) : []);
     } catch {
       // Friends are optional: the rest of the app keeps working
     }
   };
 
-  const handleAddFriend = async (username) => {
-    const { data } = await apiClient.post('/friends', { username });
+  const handleSendRequest = async (email) => {
+    const { data } = await apiClient.post('/friends', { email });
     await loadFriendsFromBackend();
-    return data.friend;
+    return data; // { status: 'requested' | 'friends', friend }
+  };
+
+  const handleRequest = async (friendId, action) => {
+    try {
+      await apiClient.post(`/friends/requests/${friendId}/${action}`);
+      await loadFriendsFromBackend();
+    } catch (err) {
+      setBackendNotice(err?.response?.data?.message || 'Could not update the friend request.');
+    }
   };
 
   const handleRemoveFriend = async (friendId) => {
@@ -1902,22 +2326,14 @@ function Dashboard({ currentUser, onLogout }) {
             aria-expanded={isCompact ? mobileNavOpen : undefined}
             title={isCompact ? 'Menu' : sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
           >
-            {isCompact ? (
-              <Menu size={18} />
-            ) : sidebarCollapsed ? (
-              <PanelLeftOpen size={18} />
-            ) : (
-              <PanelLeftClose size={18} />
-            )}
+            <span className="sidebar-toggle-text">{isCompact ? 'Menu' : sidebarCollapsed ? '›' : '‹'}</span>
           </button>
           <button
             type="button"
             className="logo-btn"
             onClick={() => setActiveTab('Dashboard')}
           >
-            <span className="logo-icon-wrap">
-              <Zap size={17} strokeWidth={2.5} />
-            </span>
+            <img src="/logo.png" alt="" className="logo-img" onError={(e) => (e.currentTarget.style.display = 'none')} />
             <span className="logo-wordmark">
               Due<span className="logo-accent">Diss</span>
             </span>
@@ -1933,22 +2349,20 @@ function Dashboard({ currentUser, onLogout }) {
               className={`theme-toggle-pill ${theme}`}
               onClick={handleToggleTheme}
             >
-              <span className="pill-side-icon left">
-                <Moon size={13} />
-              </span>
-              <span className="pill-side-icon right">
-                <Sun size={13} />
-              </span>
-              <span className="pill-thumb">
-                {theme === 'light' ? <Sun size={13} /> : <Moon size={13} />}
-              </span>
+              <span className="pill-side-icon left">D</span>
+              <span className="pill-side-icon right">L</span>
+              <span className="pill-thumb" />
             </button>
 
             <ProfileMenu
-              user={currentUser}
+              user={me}
               avatarUrl={avatarUrl}
               level={level}
               onChangeAvatar={handleChangeAvatar}
+              onOpenSettings={() => {
+                setActiveTab('Settings');
+                setMobileNavOpen(false);
+              }}
               onLogout={onLogout}
             />
           </div>
@@ -1976,7 +2390,7 @@ function Dashboard({ currentUser, onLogout }) {
           }}
           counts={{
             Dashboard: pendingTasks.length,
-            Friends: sharedTasks.filter((t) => t.status === 'pending').length,
+            Friends: incomingRequests.length + sharedTasks.filter((t) => t.status === 'pending').length,
           }}
           level={level}
           xp={xp}
@@ -2019,7 +2433,6 @@ function Dashboard({ currentUser, onLogout }) {
                 </div>
 
                 <label className="sort-box">
-                  <ArrowUpDown size={14} />
                   <select
                     className="sort-dropdown"
                     value={sortKey}
@@ -2081,10 +2494,29 @@ function Dashboard({ currentUser, onLogout }) {
           {activeTab === 'Friends' && (
             <FriendsView
               friends={friends}
+              incoming={incomingRequests}
+              outgoing={outgoingRequests}
               sharedTasks={sharedTasks}
               myTasks={tasks}
-              onAddFriend={handleAddFriend}
+              mySharingOn={me?.settings?.allowTaskSharing !== false}
+              onSendRequest={handleSendRequest}
+              onAccept={(id) => handleRequest(id, 'accept')}
+              onDecline={(id) => handleRequest(id, 'decline')}
               onRemoveFriend={handleRemoveFriend}
+              onOpenSettings={() => setActiveTab('Settings')}
+            />
+          )}
+
+          {activeTab === 'Leaderboard' && <LeaderboardView onOpenSettings={() => setActiveTab('Settings')} />}
+
+          {activeTab === 'Settings' && (
+            <SettingsView
+              key={me?.username || 'settings'}
+              me={me}
+              onUserUpdated={(u) => {
+                applyUserSummary(u);
+                loadFriendsFromBackend();
+              }}
             />
           )}
 
@@ -2135,7 +2567,6 @@ function Dashboard({ currentUser, onLogout }) {
                       </div>
                       {item.farmFlagged ? (
                         <span className="farmed-tag" title="Finished under 60 seconds: 0 XP, no Mercy Rule">
-                          <ShieldAlert size={11} />
                           FARMED
                         </span>
                       ) : (
@@ -2192,7 +2623,6 @@ function Dashboard({ currentUser, onLogout }) {
                     >
                       <div className="badge-card-top">
                         <span className="badge-name">{badge.name}</span>
-                        {unlocked ? <Award size={16} /> : <Lock size={15} />}
                       </div>
                       <p className="badge-desc">{badge.description}</p>
                       <span className="badge-state-label">
@@ -2218,7 +2648,7 @@ function Dashboard({ currentUser, onLogout }) {
                 onClick={() => setIsAddModalOpen(true)}
               >
                 <span className="fab-plus-icon">
-                  <Plus size={22} strokeWidth={2.8} />
+                  +
                 </span>
                 <span className="fab-expand-text">Add Task</span>
               </button>
@@ -2258,7 +2688,6 @@ function Dashboard({ currentUser, onLogout }) {
                 onClick={handleRoastAgain}
                 disabled={isMuted || isLoadingRoast}
               >
-                <RefreshCw size={14} />
                 <span>Roast Me Again</span>
               </button>
 
@@ -2268,7 +2697,6 @@ function Dashboard({ currentUser, onLogout }) {
                 onClick={handleMuteClick}
                 title="Muting resets Win Streak to 0"
               >
-                <Cat size={16} />
                 <span>{isMuted ? 'Unmute Roaster' : 'Mute (-Streak)'}</span>
               </button>
             </div>
